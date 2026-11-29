@@ -273,7 +273,7 @@ h1 .w{display:inline-block}
       <div class="tw"><table id="t-week"></table></div>
       <button id="dl" class="o" type="button">Baixar resultado (JSON)</button>
     </div>
-    <div class="box" id="posts">
+    <div class="box" id="posts" tabindex="-1">
       <h2>Posts</h2>
       <p class="lead2">Cole ou suba a lista de posts em CSV (Data;Plataforma;Link;Legenda). O Gardd sugere de qual produto cada post fala, com base nos produtos das vendas. Confira e troque se precisar.</p>
       <textarea id="p-text" rows="5" aria-label="Posts em CSV" placeholder="Data;Plataforma;Link;Legenda"></textarea>
@@ -289,7 +289,7 @@ h1 .w{display:inline-block}
     </div>
   </section>
 
-  <section id="relatorio">
+  <section id="relatorio" tabindex="-1">
     <h2>Relatório</h2>
     <p id="r-empty" class="lead2" role="status"></p>
     <div id="r-body" hidden>
@@ -486,7 +486,9 @@ h1 .w{display:inline-block}
   }
   function goNext() {
     if (!result || !result.used) return;
-    (posts.length ? $('relatorio') : $('posts')).scrollIntoView();
+    var next = posts.length ? $('relatorio') : $('posts');
+    next.scrollIntoView();
+    next.focus({ preventScroll: true });
   }
 
   function renderReport(replay) {
