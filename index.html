@@ -66,12 +66,12 @@ textarea{resize:vertical;margin:0 0 12px}
 td select{min-width:150px;margin-top:0}
 #t-rec td:first-child,#t-rec th{white-space:nowrap}
 #p-msg{color:var(--soil);min-height:1.5em;margin:12px 0 0}
-#p-msg.err{color:#C0392B;font-weight:600}
+#p-msg.err{font-weight:600}
 input[type=file]{max-width:100%}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .bar{display:inline-block;height:8px;background:var(--sprout);border-radius:4px;vertical-align:middle;margin-left:8px}
 #msg{color:var(--soil);min-height:1.5em;margin:12px 0 0}
-#msg.err{color:#C0392B;font-weight:600}
+#msg.err{font-weight:600}
 .lead2{color:var(--soil);max-width:62ch;margin:0 0 20px}
 @media (max-width:520px){.nl{display:none}}
 #demo-row{margin-bottom:20px}
@@ -87,6 +87,75 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
 .legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:8px 0 0;color:var(--soil);font-size:.9rem}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;background:#2FB56B;vertical-align:-2px;margin-right:6px}
 .legend i.l{width:20px;height:4px;border-radius:2px;background:#F5C518;box-shadow:0 0 0 1px var(--ink);vertical-align:3px}
+/* ---- Movimento e fluxo guiado ---- */
+:root{--glass:rgba(232,239,226,.82);--err:#C0392B}
+@media (prefers-color-scheme:dark){:root{--glass:rgba(15,29,21,.82);--err:#FF8F80}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+header{position:sticky;top:0;z-index:20;max-width:none;padding:14px max(24px,calc(50% - 516px));background:var(--glass);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--line);opacity:0}
+header.stuck::after{opacity:1}
+.hero{padding-top:34px}
+section,.box,.steps{scroll-margin-top:84px}
+h1 .w{display:inline-block}
+#msg.err,#p-msg.err{color:var(--err)}
+.stats b{font-variant-numeric:tabular-nums}
+#t-rec td.n{white-space:nowrap}
+@media screen{#t-rec{min-width:900px}}
+.track{display:inline-block;width:48px;height:6px;border-radius:3px;background:var(--line);vertical-align:middle;margin-left:8px;overflow:hidden}
+.fill{display:block;height:100%;border-radius:3px;background:var(--sprout);transform-origin:0 50%}
+.fill.v{background:var(--sun)}
+.bar{transform-origin:0 50%}
+.steps{display:flex;flex-wrap:wrap;gap:8px 10px;margin:0 0 20px}
+.steps a{display:flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;padding:6px 14px 6px 6px;border:1.5px solid var(--line);border-radius:999px}
+.steps i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-style:normal;font-size:.9rem;border:1.5px solid var(--soil);color:var(--ink)}
+.steps a[aria-current]{border-color:var(--ink)}
+.steps a[aria-current] i{background:var(--sun);border-color:var(--sun);color:#14281C}
+.steps a.done i{background:var(--sprout);border-color:var(--sprout);color:#14281C}
+.drop{position:relative;border:2px dashed var(--soil);border-radius:10px;padding:14px}
+.drop .hint{margin:0 0 10px;color:var(--soil);font-size:.9rem}
+.drop[data-state=drag]{border-color:var(--sprout);border-style:solid}
+.drop[data-state=drag] .hint,.drop[data-state=ok] .hint{color:var(--ink);font-weight:600}
+.drop[data-state=ok]{border-style:solid;border-color:var(--sprout)}
+.drop[data-state=err]{border-style:solid;border-color:var(--err)}
+.drop[data-state=err] .hint{color:var(--err);font-weight:600}
+#posts .drop{margin-top:0}
+@media (prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  @keyframes up{from{opacity:0;transform:translateY(16px)}}
+  @keyframes growx{from{transform:scaleX(0)}}
+  @keyframes growy{from{transform:scaleY(0)}}
+  @keyframes pop{from{opacity:0;transform:scale(.6)}60%{opacity:1;transform:scale(1.08)}}
+  @keyframes fade{from{opacity:0}}
+  @keyframes draw{from{stroke-dashoffset:1;opacity:0}2%{opacity:1}}
+  @keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}
+  header::after{transition:opacity .25s}
+  .btn,button,.steps a{transition:transform .15s cubic-bezier(.2,.8,.2,1)}
+  .btn:hover,.steps a:hover{transform:translateY(-2px)}
+  .btn:active,button:active,.steps a:active{transform:scale(.96)}
+  h1 .w{animation:up .7s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*90ms)}
+  .hero .lead{animation:up .7s cubic-bezier(.2,.8,.2,1) .4s backwards}
+  .hero .btn{animation:up .7s cubic-bezier(.2,.8,.2,1) .52s backwards}
+  .lf{animation:sway 5s ease-in-out -1s infinite alternate}
+  .garden g:nth-of-type(odd)>.lf{animation-duration:6.5s;animation-delay:-3s}
+  .garden g:nth-of-type(3n)>.lf{animation-duration:5.8s;animation-delay:-4.2s}
+  .rv{opacity:0;transform:translateY(16px);transition:opacity .6s ease-out,transform .6s cubic-bezier(.2,.8,.2,1)}
+  .rv.on{opacity:1;transform:none}
+  .bar{animation:growx .7s cubic-bezier(.2,.8,.2,1) backwards}
+  .steps i.pop{animation:pop .45s cubic-bezier(.2,.8,.2,1) backwards}
+  .drop{transition:transform .15s cubic-bezier(.2,.8,.2,1)}
+  .drop[data-state=drag]{transform:scale(1.015)}
+  .drop .hint.pop{animation:up .35s cubic-bezier(.2,.8,.2,1) backwards}
+  #r-body.wait .stats,#r-body.wait #t-rec tbody tr,#r-body.wait #r-svg{opacity:0}
+  #r-body.anim .stats>div{animation:up .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*80ms)}
+  #r-body.anim #t-rec tbody tr{animation:up .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*80ms + .2s)}
+  #r-body.anim .fill{animation:growx .8s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*80ms + .4s)}
+  #r-body.anim #t-rec .tag{transform-origin:50% 50%;animation:pop .5s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*80ms + .55s)}
+  .anim svg.chart .cb{transform-box:fill-box;transform-origin:50% 100%;animation:growy .6s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*70ms + var(--d,0s))}
+  .anim svg.chart .cl{stroke-dasharray:1 2;animation:draw 1s ease-in-out backwards;animation-delay:calc(.25s + var(--d,0s))}
+  .anim svg.chart .cd{transform-box:fill-box;transform-origin:50% 50%;animation:pop .4s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*120ms + .45s + var(--d,0s))}
+  .anim svg.chart text,.anim svg.chart .ax{animation:fade .5s ease-out backwards;animation-delay:var(--d,0s)}
+  #r-body.anim #r-svg{--d:.7s}
+}
 @media print{
   :root{--ink:#000;--bg:#fff;--soil:#333;--line:#999;--card:#fff;color-scheme:light}
   body{background:#fff;color:#000;font-size:11pt}
@@ -99,7 +168,9 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
   tr{break-inside:avoid;page-break-inside:avoid}
   thead{display:table-header-group}
   .tag,.tag.k,.tag.o{background:none;border:1.5px solid #000;color:#000}
-  #r-chart label{display:none}
+  #r-chart label,#t-rec .track{display:none}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .rv,#r-body.wait .stats,#r-body.wait #t-rec tbody tr,#r-body.wait #r-svg{opacity:1!important;transform:none!important}
   #r-chart{break-inside:avoid;page-break-inside:avoid}
   @page{margin:15mm}
 }
@@ -113,7 +184,7 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
 <main>
   <div class="hero">
     <div>
-      <h1>Plante conteúdo. Colha vendas.</h1>
+      <h1><span class="w" style="--i:0">Plante</span> <span class="w" style="--i:1">conteúdo.</span> <span class="w" style="--i:2">Colha</span> <span class="w" style="--i:3">vendas.</span></h1>
       <p class="lead">O Gardd cruza seus posts com as vendas de cada produto e mostra o que gravar na próxima semana.</p>
       <a class="btn" href="mailto:pedrofcosta769@gmail.com?subject=Quero%20entrar%20na%20lista%20do%20Gardd">Entrar na lista de espera</a>
     </div>
@@ -121,11 +192,11 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
       <svg class="garden" viewBox="0 0 440 290" role="img" aria-label="Cinco plantas representando produtos: a altura mostra as vendas e o número abaixo, os posts. O Produto C é o mais alto e tem 1 post; o Produto E é o mais baixo e tem 6 posts.">
         <defs><path id="lf" d="M0 0C-2-14 12-22 26-18C26-4 12 4 0 0Z" fill="#2FB56B"/></defs>
         <rect x="10" y="240" width="420" height="6" rx="3" fill="var(--soil)" opacity=".45"/>
-        <g transform="translate(60 240)"><g class="p" style="animation-delay:.1s"><path d="M0 0V-110" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><use href="#lf" transform="translate(0 -110)"/><use href="#lf" transform="translate(0 -65) scale(-1 1)"/></g></g>
-        <g transform="translate(140 240)"><g class="p" style="animation-delay:.25s"><path d="M0 0V-130" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><use href="#lf" transform="translate(0 -130)"/><use href="#lf" transform="translate(0 -80) scale(-1 1)"/></g></g>
-        <g transform="translate(220 240)"><g class="p" style="animation-delay:.4s"><path d="M0 0V-200" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><use href="#lf" transform="translate(0 -200)"/><use href="#lf" transform="translate(0 -140) scale(-1 1)"/><use href="#lf" transform="translate(0 -90)"/></g></g>
-        <g transform="translate(300 240)"><g class="p" style="animation-delay:.55s"><path d="M0 0V-90" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><use href="#lf" transform="translate(0 -90)"/><use href="#lf" transform="translate(0 -50) scale(-1 1)"/></g></g>
-        <g transform="translate(380 240)"><g class="p" style="animation-delay:.7s"><path d="M0 0V-50" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><use href="#lf" transform="translate(0 -50)"/></g></g>
+        <g transform="translate(60 240)"><g class="p" style="animation-delay:.1s"><path d="M0 0V-110" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><g transform="translate(0 -110)"><use href="#lf" class="lf"/></g><g transform="translate(0 -65) scale(-1 1)"><use href="#lf" class="lf"/></g></g></g>
+        <g transform="translate(140 240)"><g class="p" style="animation-delay:.25s"><path d="M0 0V-130" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><g transform="translate(0 -130)"><use href="#lf" class="lf"/></g><g transform="translate(0 -80) scale(-1 1)"><use href="#lf" class="lf"/></g></g></g>
+        <g transform="translate(220 240)"><g class="p" style="animation-delay:.4s"><path d="M0 0V-200" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><g transform="translate(0 -200)"><use href="#lf" class="lf"/></g><g transform="translate(0 -140) scale(-1 1)"><use href="#lf" class="lf"/></g><g transform="translate(0 -90)"><use href="#lf" class="lf"/></g></g></g>
+        <g transform="translate(300 240)"><g class="p" style="animation-delay:.55s"><path d="M0 0V-90" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><g transform="translate(0 -90)"><use href="#lf" class="lf"/></g><g transform="translate(0 -50) scale(-1 1)"><use href="#lf" class="lf"/></g></g></g>
+        <g transform="translate(380 240)"><g class="p" style="animation-delay:.7s"><path d="M0 0V-50" stroke="#2FB56B" stroke-width="6" stroke-linecap="round"/><g transform="translate(0 -50)"><use href="#lf" class="lf"/></g></g></g>
         <g text-anchor="middle">
           <text x="60" y="263">Produto A</text><text x="60" y="281" opacity=".7">3 posts</text>
           <text x="140" y="263">Produto B</text><text x="140" y="281" opacity=".7">4 posts</text>
@@ -168,10 +239,18 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
     <h2>Teste o importador de vendas</h2>
     <p class="lead2">Suba o CSV de pedidos exportado do Bling ou de outro sistema, ou use os dados de exemplo. O arquivo é lido no seu navegador e não é enviado a nenhum servidor. Não inclua dados de clientes.</p>
     <div class="row" id="demo-row"><button id="demo" type="button">Ver demonstração completa</button></div>
-    <div class="box">
-      <div class="row">
-        <input type="file" id="file" accept=".csv,.txt" aria-label="Arquivo CSV de vendas">
-        <button class="o" id="sample" type="button">Usar dados de exemplo</button>
+    <nav class="steps" id="steps" aria-label="Etapas">
+      <a href="#vendas" data-step="vendas"><i aria-hidden="true">1</i><span>Vendas</span><span class="vh"></span></a>
+      <a href="#posts" data-step="posts"><i aria-hidden="true">2</i><span>Posts</span><span class="vh"></span></a>
+      <a href="#relatorio" data-step="relatorio"><i aria-hidden="true">3</i><span>Relatório</span><span class="vh"></span></a>
+    </nav>
+    <div class="box" id="vendas">
+      <div class="drop" id="drop-sales" data-state="idle">
+        <p class="hint">Arraste o CSV de vendas aqui ou escolha o arquivo.</p>
+        <div class="row">
+          <input type="file" id="file" accept=".csv,.txt" aria-label="Arquivo CSV de vendas">
+          <button class="o" id="sample" type="button">Usar dados de exemplo</button>
+        </div>
       </div>
       <p id="msg" role="status"></p>
     </div>
@@ -194,27 +273,30 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
       <div class="tw"><table id="t-week"></table></div>
       <button id="dl" class="o" type="button">Baixar resultado (JSON)</button>
     </div>
-    <div class="box" id="posts">
+    <div class="box" id="posts" tabindex="-1">
       <h2>Posts</h2>
       <p class="lead2">Cole ou suba a lista de posts em CSV (Data;Plataforma;Link;Legenda). O Gardd sugere de qual produto cada post fala, com base nos produtos das vendas. Confira e troque se precisar.</p>
       <textarea id="p-text" rows="5" aria-label="Posts em CSV" placeholder="Data;Plataforma;Link;Legenda"></textarea>
-      <div class="row">
-        <input type="file" id="p-file" accept=".csv,.txt" aria-label="Arquivo CSV de posts">
-        <button id="p-go" type="button">Sugerir produtos</button>
+      <div class="drop" id="drop-posts" data-state="idle">
+        <p class="hint">Arraste o CSV de posts aqui ou escolha o arquivo.</p>
+        <div class="row">
+          <input type="file" id="p-file" accept=".csv,.txt" aria-label="Arquivo CSV de posts">
+          <button id="p-go" type="button">Sugerir produtos</button>
+        </div>
       </div>
       <p id="p-msg" role="status"></p>
       <div class="tw" id="p-out" hidden><table id="t-posts"></table></div>
     </div>
   </section>
 
-  <section id="relatorio">
+  <section id="relatorio" tabindex="-1">
     <h2>Relatório</h2>
     <p id="r-empty" class="lead2" role="status"></p>
     <div id="r-body" hidden>
       <div class="grid stats">
-        <div><span>Período</span><b id="r-period"></b></div>
-        <div><span>Receita total</span><b id="r-total"></b></div>
-        <div><span>Posts</span><b id="r-posts"></b></div>
+        <div style="--i:0"><span>Período</span><b id="r-period"></b></div>
+        <div style="--i:1"><span>Receita total</span><b id="r-total"></b></div>
+        <div style="--i:2"><span>Posts</span><b id="r-posts"></b></div>
       </div>
       <div class="tw"><table id="t-rec"></table></div>
       <div id="r-chart">
@@ -243,6 +325,8 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
   if (!C) { $('msg').textContent = 'Não encontrei o arquivo gardd-core.js. Coloque-o na mesma pasta do index.html.'; $('msg').className = 'err'; return; }
   var data = null, result = null, posts = [], names = [];
   var recs = [], reportPosts = [];
+  var calm = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: true };
+  function motion() { return !calm.matches; }
   var ACAO = { regar: 'tag', manter: 'tag k', podar: 'tag o' };
   var share = function (x) { return (x * 100).toFixed(1).replace('.', ',') + '%'; };
   var CONF = { alta: ['Alta', 'tag k'], media: ['Média', 'tag'], nenhuma: ['Nenhuma', 'tag o'] };
@@ -253,7 +337,7 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
   function load(text) {
     $('out').hidden = true; result = null;
     var rows = C.parseCSV(text, C.detectDelimiter(text));
-    if (rows.length < 2 || rows[0].length < 2) { $('map').hidden = true; say('Não consegui separar as colunas. Confira se o arquivo é um CSV com cabeçalho.', true); return; }
+    if (rows.length < 2 || rows[0].length < 2) { $('map').hidden = true; say('Não consegui separar as colunas. Confira se o arquivo é um CSV com cabeçalho.', true); renderReport(); return; }
     var headers = rows.shift(), g = C.guessColumns(headers);
     data = { headers: headers, rows: rows };
     [['c-date', 'date'], ['c-product', 'product'], ['c-qty', 'qty'], ['c-value', 'value']].forEach(function (p) {
@@ -352,25 +436,92 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
     posts: 'Falta importar os posts: cole ou suba o CSV de posts acima e clique em Sugerir produtos.'
   };
 
-  function renderReport() {
+  var lastRep = null, countRaf = 0, pendingPlay = false;
+  function setStats(e) {
+    if (!lastRep) return;
+    $('r-total').textContent = brl(lastRep.total * e);
+    $('r-posts').textContent = num(Math.round(lastRep.posts * e)) +
+      (lastRep.postsComProduto !== lastRep.posts ? ' (' + num(Math.round(lastRep.postsComProduto * e)) + ' com produto)' : '');
+  }
+  function stopCount() { cancelAnimationFrame(countRaf); countRaf = 0; setStats(1); }
+  function playReport() {
+    var body = $('r-body'), t0 = null;
+    pendingPlay = false;
+    body.classList.remove('wait'); $('r-svg').classList.remove('anim');
+    void body.offsetWidth;
+    body.classList.add('anim');
+    cancelAnimationFrame(countRaf);
+    setStats(0);
+    countRaf = requestAnimationFrame(function frame(now) {
+      if (t0 === null) t0 = now;
+      var t = Math.min(1, (now - t0) / 900);
+      setStats(1 - Math.pow(1 - t, 3));
+      countRaf = t < 1 ? requestAnimationFrame(frame) : 0;
+    });
+  }
+  function inView(el) {
+    var r = el.getBoundingClientRect(), h = window.innerHeight || document.documentElement.clientHeight;
+    return r.height > 0 && r.top < h - 80 && r.bottom > 80;
+  }
+  function checkPlay() { if (pendingPlay && inView($('r-body'))) playReport(); }
+
+  var STEPS = ['vendas', 'posts', 'relatorio'], stepState = '';
+  function updateSteps() {
+    var done = { vendas: !!(result && result.used), posts: posts.length > 0 };
+    done.relatorio = done.vendas && done.posts;
+    var current = !done.vendas ? 'vendas' : !done.posts ? 'posts' : 'relatorio';
+    var state = STEPS.map(function (k) { return done[k] ? 1 : 0; }).join('') + current;
+    if (state === stepState) return;
+    var first = !stepState; stepState = state;
+    Array.prototype.forEach.call($('steps').querySelectorAll('a'), function (a, i) {
+      var k = a.getAttribute('data-step'), ok = done[k] && k !== 'relatorio', icon = a.querySelector('i');
+      var was = a.className + '|' + a.hasAttribute('aria-current');
+      a.className = ok ? 'done' : '';
+      if (k === current) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+      icon.textContent = ok ? '✓' : String(i + 1);
+      a.querySelector('.vh').textContent = ok ? ' (concluído)' : '';
+      icon.classList.remove('pop');
+      if (!first && was !== a.className + '|' + a.hasAttribute('aria-current')) { void icon.offsetWidth; icon.classList.add('pop'); }
+    });
+  }
+  function goNext() {
+    if (!result || !result.used) return;
+    var next = posts.length ? $('relatorio') : $('posts');
+    next.scrollIntoView();
+    next.focus({ preventScroll: true });
+  }
+
+  function renderReport(replay) {
     var el = $('t-rec'); el.textContent = '';
+    var wasHidden = $('r-body').hidden;
     reportPosts = posts.map(function (p) { return { date: p.date, product: p.choice && p.choice !== 'g' ? p.choice : null, generic: p.choice === 'g' }; });
     var rep = C.relatorio(result, reportPosts);
     recs = rep.recomendacoes;
     $('r-empty').textContent = rep.faltando.length ? EMPTY[rep.faltando.join(',')] : '';
     $('r-empty').hidden = !rep.faltando.length;
     $('r-body').hidden = !!rep.faltando.length;
+    updateSteps();
+    cancelAnimationFrame(countRaf); countRaf = 0; pendingPlay = false;
+    $('r-body').classList.remove('wait', 'anim'); $('r-svg').classList.remove('anim');
+    lastRep = rep.faltando.length ? null : rep;
     if (rep.faltando.length) return;
     $('r-period').textContent = date(rep.from) + ' a ' + date(rep.to);
-    $('r-total').textContent = brl(rep.total);
-    $('r-posts').textContent = num(rep.posts) + (rep.postsComProduto !== rep.posts ? ' (' + num(rep.postsComProduto) + ' com produto)' : '');
+    setStats(1);
     var tr = document.createElement('tr');
     ['Produto', 'Posts', '% posts', 'Vendas', '% vendas', 'O que fazer'].forEach(function (h, i) { tr.appendChild(cell('th', h, i && i < 5 ? 'n' : '')); });
     var th = document.createElement('thead'); th.appendChild(tr); el.appendChild(th);
     var tb = document.createElement('tbody');
-    recs.forEach(function (r) {
+    recs.forEach(function (r, k) {
       var row = document.createElement('tr');
-      [r.name, num(r.posts), share(r.postShare), brl(r.revenue), share(r.salesShare)].forEach(function (v, i) { row.appendChild(cell('td', v, i ? 'n' : '')); });
+      row.style.setProperty('--i', Math.min(k, 8));
+      [r.name, num(r.posts), share(r.postShare), brl(r.revenue), share(r.salesShare)].forEach(function (v, i) {
+        var c = row.appendChild(cell('td', v, i ? 'n' : ''));
+        if (i !== 2 && i !== 4) return;
+        var track = cell('span', '', 'track'), fill = cell('span', '', i === 4 ? 'fill v' : 'fill');
+        track.setAttribute('aria-hidden', 'true');
+        fill.style.width = Math.max(0, Math.min(100, (i === 2 ? r.postShare : r.salesShare) * 100)).toFixed(1) + '%';
+        track.appendChild(fill); c.appendChild(track);
+      });
       var td = document.createElement('td');
       if (ACAO[r.action]) { td.appendChild(cell('span', r.label, ACAO[r.action])); td.appendChild(document.createTextNode(' ' + r.detail)); }
       else td.textContent = r.text;
@@ -383,6 +534,11 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
     recs.forEach(function (r) { sel.add(new Option(r.name, r.name)); });
     if (recs.some(function (r) { return r.name === keep; })) sel.value = keep;
     drawChart();
+    if (motion() && (wasHidden || replay)) {
+      $('r-body').classList.add('wait');
+      pendingPlay = true;
+      checkPlay();
+    }
   }
 
   var SVG = 'http://www.w3.org/2000/svg';
@@ -409,10 +565,10 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
       return 'semana de ' + date(w.week) + ', ' + w.posts + (w.posts === 1 ? ' post' : ' posts') + ' e ' + brl(w.revenue);
     }).join('; ') + '.';
     svg.setAttribute('aria-label', desc);
-    svg.appendChild(svgEl('line', { x1: left, x2: W - left, y1: bottom, y2: bottom, style: 'stroke:var(--line)', 'stroke-width': 2 }));
+    svg.appendChild(svgEl('line', { x1: left, x2: W - left, y1: bottom, y2: bottom, style: 'stroke:var(--line)', 'stroke-width': 2, 'class': 'ax' }));
     var pts = serie.map(function (w, i) {
       var cx = left + slot * (i + 0.5), h = w.posts / maxP * plot * 0.8;
-      if (w.posts) svg.appendChild(svgEl('rect', { x: cx - bw / 2, y: bottom - h, width: bw, height: h, rx: 4, fill: '#2FB56B' }));
+      if (w.posts) svg.appendChild(svgEl('rect', { x: cx - bw / 2, y: bottom - h, width: bw, height: h, rx: 4, fill: '#2FB56B', 'class': 'cb', style: '--i:' + i }));
       if (i % stepX === 0 || n <= 1) {
         svg.appendChild(svgEl('text', { x: cx, y: H - 44, 'text-anchor': 'middle' }, date(w.week).slice(0, 5)));
         svg.appendChild(svgEl('text', { x: cx, y: H - 26, 'text-anchor': 'middle', 'class': 's' }, w.posts + (w.posts === 1 ? ' post' : ' posts')));
@@ -421,36 +577,104 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
       return [cx, bottom - w.revenue / maxR * plot];
     });
     var d = pts.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
-    svg.appendChild(svgEl('path', { d: d, fill: 'none', style: 'stroke:var(--ink)', 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    svg.appendChild(svgEl('path', { d: d, fill: 'none', stroke: '#F5C518', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
-    pts.forEach(function (p) {
-      svg.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 5, fill: '#F5C518', style: 'stroke:var(--ink)', 'stroke-width': 1.5 }));
+    svg.appendChild(svgEl('path', { d: d, fill: 'none', style: 'stroke:var(--ink)', 'stroke-width': 6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, 'class': 'cl' }));
+    svg.appendChild(svgEl('path', { d: d, fill: 'none', stroke: '#F5C518', 'stroke-width': 3, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, 'class': 'cl' }));
+    pts.forEach(function (p, i) {
+      svg.appendChild(svgEl('circle', { cx: p[0], cy: p[1], r: 5, fill: '#F5C518', style: 'stroke:var(--ink);--i:' + i, 'stroke-width': 1.5, 'class': 'cd' }));
     });
     box.appendChild(svg);
     $('r-chart-cap').textContent = name + ': posts e receita por semana (a semana começa na segunda).';
   }
 
-  $('r-product').addEventListener('change', drawChart);
+  $('r-product').addEventListener('change', function () {
+    var box = $('r-svg');
+    if (!pendingPlay) { $('r-body').classList.remove('anim'); box.classList.remove('anim'); }
+    drawChart();
+    if (motion() && !pendingPlay) { void box.offsetWidth; box.classList.add('anim'); }
+  });
   var resizeT;
   window.addEventListener('resize', function () {
     clearTimeout(resizeT);
-    resizeT = setTimeout(function () { if (!$('r-body').hidden) drawChart(); }, 150);
+    resizeT = setTimeout(function () {
+      if ($('r-body').hidden) return;
+      if (!pendingPlay) { $('r-body').classList.remove('anim'); $('r-svg').classList.remove('anim'); }
+      drawChart(); checkPlay();
+    }, 150);
+  });
+  window.addEventListener('scroll', checkPlay, { passive: true });
+  window.addEventListener('beforeprint', function () {
+    if (pendingPlay) { pendingPlay = false; $('r-body').classList.remove('wait'); }
+    if (countRaf) stopCount();
+  });
+
+  // Arrastar e soltar: estados idle, drag, ok, err.
+  function dropzone(el, read) {
+    var hint = el.querySelector('.hint'), idle = hint.textContent, depth = 0, last = ['idle', idle];
+    function show(state, text) {
+      el.setAttribute('data-state', state);
+      if (hint.textContent !== text) { hint.textContent = text; hint.classList.remove('pop'); void hint.offsetWidth; hint.classList.add('pop'); }
+    }
+    function set(state, text) { last = [state, text || idle]; depth = 0; show(last[0], last[1]); }
+    function files(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; }
+    el.addEventListener('dragenter', function (e) { if (!files(e)) return; e.preventDefault(); depth++; show('drag', 'Solte o arquivo para ler.'); });
+    el.addEventListener('dragover', function (e) { if (!files(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+    el.addEventListener('dragleave', function (e) { if (!files(e)) return; if (--depth <= 0) { depth = 0; show(last[0], last[1]); } });
+    el.addEventListener('drop', function (e) {
+      if (!files(e)) return;
+      e.preventDefault(); e.stopPropagation();
+      var f = e.dataTransfer.files[0];
+      if (f) read(f); else set(last[0], last[1]);
+    });
+    return set;
+  }
+  function readFile(f, set, input, sayFn, done) {
+    if (!/\.(csv|txt)$/i.test(f.name) && !/^text\//.test(f.type)) {
+      input.value = '';
+      sayFn('O arquivo ' + f.name + ' não é um CSV. Use um arquivo .csv ou .txt.', true);
+      set('err', 'Arquivo não lido. Arraste outro CSV aqui ou escolha o arquivo.');
+      return;
+    }
+    f.arrayBuffer().then(function (b) {
+      var ok = done(C.decode(b));
+      if (ok) set('ok', 'Arquivo lido: ' + f.name);
+      else set('err', 'Arquivo não lido. Arraste outro CSV aqui ou escolha o arquivo.');
+    }, function () {
+      sayFn('Não consegui ler o arquivo.', true);
+      set('err', 'Arquivo não lido. Arraste outro CSV aqui ou escolha o arquivo.');
+    });
+  }
+  function readSales(f) {
+    readFile(f, setSalesDrop, $('file'), say, function (t) { load(t); return $('msg').className !== 'err'; });
+  }
+  function readPosts(f) {
+    readFile(f, setPostsDrop, $('p-file'), sayPosts, function (t) {
+      $('p-text').value = t; loadPosts(t);
+      var ok = $('p-msg').className !== 'err';
+      if (ok) goNext();
+      return ok;
+    });
+  }
+  var setSalesDrop = dropzone($('drop-sales'), function (f) { $('file').value = ''; readSales(f); });
+  var setPostsDrop = dropzone($('drop-posts'), function (f) { $('p-file').value = ''; readPosts(f); });
+  ['dragover', 'drop'].forEach(function (n) {
+    window.addEventListener(n, function (e) {
+      var t = e.dataTransfer && e.dataTransfer.types;
+      if (t && Array.prototype.indexOf.call(t, 'Files') >= 0) e.preventDefault();
+    });
   });
 
   $('c-product').addEventListener('change', refreshProducts);
-  $('p-go').addEventListener('click', function () { loadPosts($('p-text').value); });
-  $('p-file').addEventListener('change', function (e) {
-    var f = e.target.files[0]; if (!f) return;
-    f.arrayBuffer().then(function (b) { var t = C.decode(b); $('p-text').value = t; loadPosts(t); }, function () { sayPosts('Não consegui ler o arquivo.', true); });
+  $('p-go').addEventListener('click', function () {
+    $('p-file').value = ''; setPostsDrop('idle');
+    loadPosts($('p-text').value);
+    if (posts.length) goNext();
   });
+  $('p-file').addEventListener('change', function (e) { var f = e.target.files[0]; if (f) readPosts(f); });
 
-  $('file').addEventListener('change', function (e) {
-    var f = e.target.files[0]; if (!f) return;
-    f.arrayBuffer().then(function (b) { load(C.decode(b)); }, function () { say('Não consegui ler o arquivo.', true); });
-  });
+  $('file').addEventListener('change', function (e) { var f = e.target.files[0]; if (f) readSales(f); });
   $('sample').addEventListener('click', function () {
-    $('file').value = ''; load(C.SAMPLE);
-    $('p-file').value = ''; $('p-text').value = C.SAMPLE_POSTS; loadPosts(C.SAMPLE_POSTS);
+    $('file').value = ''; setSalesDrop('idle'); load(C.SAMPLE);
+    $('p-file').value = ''; setPostsDrop('idle'); $('p-text').value = C.SAMPLE_POSTS; loadPosts(C.SAMPLE_POSTS);
   });
 
   function importSales() {
@@ -466,18 +690,29 @@ svg.chart text.s{font-weight:400;fill:var(--soil)}
       return [w.week.split('-').reverse().join('/'), num(w.units), brl(w.revenue)];
     }));
     $('out').hidden = false; say('');
-    renderReport();
+    renderReport(true);
   }
 
-  $('go').addEventListener('click', importSales);
+  $('go').addEventListener('click', function () { importSales(); goNext(); });
   $('demo').addEventListener('click', function () {
-    $('file').value = ''; load(C.SAMPLE);
-    $('p-file').value = ''; $('p-text').value = C.SAMPLE_POSTS; loadPosts(C.SAMPLE_POSTS);
+    $('file').value = ''; setSalesDrop('idle'); load(C.SAMPLE);
+    $('p-file').value = ''; setPostsDrop('idle'); $('p-text').value = C.SAMPLE_POSTS; loadPosts(C.SAMPLE_POSTS);
     importSales();
     $('relatorio').scrollIntoView();
   });
   $('print').addEventListener('click', function () { window.print(); });
   renderReport();
+
+  // Cabeçalho fixo e revelação das seções ao rolar (uma vez só).
+  var head = document.querySelector('header');
+  function stuck() { head.classList.toggle('stuck', window.scrollY > 8); }
+  window.addEventListener('scroll', stuck, { passive: true }); stuck();
+  if (motion() && 'IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.05 });
+    Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (sec) { sec.classList.add('rv'); io.observe(sec); });
+  }
 
   $('dl').addEventListener('click', function () {
     var a = document.createElement('a');
