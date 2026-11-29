@@ -513,7 +513,7 @@ h1 .w{display:inline-block}
     var tb = document.createElement('tbody');
     recs.forEach(function (r, k) {
       var row = document.createElement('tr');
-      row.style.setProperty('--i', k);
+      row.style.setProperty('--i', Math.min(k, 8));
       [r.name, num(r.posts), share(r.postShare), brl(r.revenue), share(r.salesShare)].forEach(function (v, i) {
         var c = row.appendChild(cell('td', v, i ? 'n' : ''));
         if (i !== 2 && i !== 4) return;
