@@ -4,23 +4,48 @@
 
 **Plante conteúdo. Colha vendas.**
 
-Link do projeto: https://jpfernandes77.github.io/gardd-mvp/
+O Gardd cruza os posts que o lojista publica com as vendas de cada produto e mostra, com uma regra simples e transparente, quais produtos merecem mais conteúdo (regar), quais já têm excesso (podar) e quais estão equilibrados (manter).
 
-O Gardd mostra quais conteúdos vendem quais produtos e o que gravar na próxima semana.
+- **Página do projeto e demonstração:** (https://jpfernandes77.github.io/gardd-mvp/)
+- **Vídeo de apresentação**: (https://youtu.be/_eM__FgIqg0)
+- **Trilha:** Logística & automação
 
 ## O problema
 
-Lojistas que produzem conteúdo para Instagram e TikTok não sabem quais posts realmente geram venda. Hoje o cruzamento entre o que foi postado e o que foi vendido é feito na mão, em planilhas, quando é feito.
+Todo lojista que produz conteúdo para Instagram e TikTok faz a mesma pergunta: qual desses posts realmente vende? O ERP conhece as vendas, as redes conhecem os posts, e nenhum dos dois conhece o outro. Hoje o cruzamento é feito na mão, em planilhas, quando é feito. Lojas grandes têm analista para isso. O lojista pequeno não tem.
 
 ## A solução
 
-O Gardd cruza os posts do lojista com as vendas de cada produto e entrega recomendações simples:
+O lojista importa o CSV de pedidos exportado do ERP e a lista de posts. O Gardd reconhece as colunas, sugere de qual produto cada post fala, compara a parte do conteúdo com a parte das vendas de cada produto e entrega uma decisão, não um painel:
 
-- **Regar:** produto que vende bem e tem pouco conteúdo. Grave mais sobre ele.
+- **Regar:** produto que vende muito e aparece pouco. Grave mais sobre ele.
 - **Manter:** conteúdo e venda equilibrados.
 - **Podar:** muito conteúdo e pouca venda. Troque por outro produto.
 
-As sugestões mostram associação entre conteúdo e venda, não prova de causa.
+O relatório mostra associação entre conteúdo e venda, não prova de causa. Ele pode ser impresso ou salvo em PDF.
+
+## Demonstração
+
+**Forma rápida.** Abra a página do projeto, vá até **Teste o importador de vendas** e clique em **Ver demonstração completa**. O relatório aparece pronto, com dados fictícios.
+
+**Com arquivos.** A pasta [`exemplos/`](exemplos/) tem dois CSVs fictícios de uma loja imaginária de tênis de mesa:
+
+1. Em **Teste o importador de vendas**, escolha `exemplos/vendas-teste.csv` e clique em **Importar**. Resultado esperado: 88 linhas importadas, 2 ignoradas (de propósito, por dados incompletos) e total de R$ 26.986,30.
+2. Na seção **Posts**, escolha `exemplos/posts-teste.csv` e clique em **Sugerir produtos**. Troque a legenda "Qual produto você mais usa: raquete ou borracha?" para **genérico**.
+3. No **Relatório**, a Raquete Pro Carbono aparece como **regar** e a Bolinha 3 Estrelas como **podar**.
+
+Para usar um arquivo seu, exporte os pedidos do ERP em CSV, escolha o arquivo e confira as colunas sugeridas.
+
+## Como a recomendação é calculada
+
+Para cada produto, o Gardd calcula duas fatias:
+
+- **parte dos posts** = posts do produto ÷ total de posts com produto (os genéricos ficam de fora)
+- **parte das vendas** = receita do produto ÷ receita total
+
+A diferença entre elas define o resultado: **+10 pontos ou mais = regar**, **−10 pontos ou menos = podar**, o resto é **manter**. Com menos de 5 posts com produto, o resultado é "dados insuficientes".
+
+Exemplo com os dados de teste: a Raquete Pro Carbono tem 3 dos 26 posts com produto (cerca de 12%) e 39% da receita, uma diferença de cerca de +27 pontos: regar. A Bolinha 3 Estrelas tem 8 posts (cerca de 31%) e 4% da receita: podar. A regra é determinística: os mesmos dados dão sempre o mesmo resultado, e o limite de 10 pontos é uma escolha inicial que precisa ser calibrada com dados reais.
 
 ## Trilha
 
@@ -28,43 +53,69 @@ As sugestões mostram associação entre conteúdo e venda, não prova de causa.
 
 ## Como funciona (MVP)
 
-1. Importa vendas por produto (CSV exportado do Bling ou de outro ERP). Reconhece as colunas automaticamente, aceita separador `;` ou `,`, vírgula decimal, datas `dd/mm/aaaa` e acentuação do Windows. Tudo roda no navegador, sem enviar o arquivo a um servidor. Sem dados de clientes.
+1. Importa vendas por produto (CSV exportado do Bling ou de outro ERP). Reconhece as colunas automaticamente, aceita separador `;` ou `,`, vírgula decimal, datas `dd/mm/aaaa` e acentuação do Windows. Linhas incompletas são ignoradas, com aviso. Tudo roda no navegador, sem enviar o arquivo a um servidor. Sem dados de clientes.
 2. Importa a lista de posts (data, plataforma, link e legenda).
-3. O Gardd sugere, por palavras-chave no texto do post, de qual produto cada post fala, e o lojista confirma.
-4. O painel cruza posts e vendas por produto e por semana.
-5. O Gardd gera as recomendações (regar, manter, podar).
+3. Sugere, por palavras-chave na legenda, de qual produto cada post fala, com nível de confiança. O lojista confirma ou marca como genérico.
+4. Cruza posts e vendas por produto e por semana, com gráfico semanal por produto.
+5. Gera as recomendações (regar, manter, podar) e o relatório para impressão.
 
 ## Status
 
-Em construção para o Hack Brasil 2026 (4 a 30 de novembro).
+Protótipo funcional, desenvolvido para o Hack Brasil 2026 (4 a 30 de novembro).
 
 - [x] Identidade visual e página do projeto
-- [x] Importação de vendas por CSV (protótipo em [`gardd-core.js`](gardd-core.js), com testes em `gardd-core.test.js`)
-- [x] Importação de posts, com sugestão do produto de cada post por palavras-chave (o lojista confirma ou marca como genérico)
+- [x] Importação de vendas por CSV
+- [x] Importação de posts, com sugestão de produto por palavras-chave
+- [x] Painel de cruzamento e gráfico semanal por produto
+- [x] Recomendações por produto (regar, manter, podar)
+- [x] Relatório para impressão ou PDF
+- [x] 71 testes automáticos, executados a cada commit
 - [ ] Marcação de posts por IA
-- [x] Painel de cruzamento
-- [x] Recomendações por produto (regar, manter, podar), comparando a parte dos posts com a parte das vendas
-- [x] Gráfico semanal por produto no relatório (barras: posts; linha: receita)
+- [ ] Link rastreável por post
+- [ ] Conexão automática com o ERP
 
-## Como testar o importador
+## Limitações
 
-Abra `index.html` no navegador, vá até **Teste o importador de vendas** e clique em **Usar dados de exemplo**: carrega as vendas e os posts de exemplo, já com o produto sugerido para cada post. Clique em **Importar** para ver as recomendações. Para ver tudo de uma vez, clique em **Ver demonstração completa**: o relatório aparece pronto e pode ser impresso ou salvo em PDF. Para usar um arquivo seu, exporte os pedidos do ERP em CSV, escolha o arquivo e confira as colunas sugeridas. A lógica fica em `gardd-core.js`, sem dependências, e os testes rodam com `node gardd-core.test.js`.
+- Mostra associação entre conteúdo e venda, não causa. Preço, anúncio pago, promoção, sazonalidade e estoque também influenciam as vendas.
+- Compara receita, então produtos de ticket alto pesam mais mesmo vendendo poucas unidades.
+- A sugestão de produto é por palavras-chave. Legendas que não citam o produto, ou que usam apelidos, precisam de confirmação do lojista.
+- Não considera margem, estoque nem o tempo entre o post e a compra.
+- A importação é por arquivos (CSV). Ainda não há conexão automática com o ERP nem com Instagram ou TikTok.
+- Foi testado com dados fictícios e ainda não foi validado com lojistas reais.
+
+## Próximos passos (fora desta entrega)
+
+1. **Marcação de posts por IA**, para entender legendas e apelidos de produtos, mantendo a confirmação do lojista. Exige um backend para proteger as chaves.
+2. **Link rastreável por post**, para dar mais confiança à relação entre conteúdo e venda.
+3. **Conexão automática com o ERP** (Bling e outros) e com Instagram e TikTok, sem precisar exportar arquivos.
+4. Em seguida: histórico de recomendações e resultados, alertas de estoque e relatório por WhatsApp.
+
+Esses passos serão construídos com os primeiros lojistas, independentemente do resultado do hackathon.
+
+## Tecnologias e como foi construído
+
+- HTML, CSS e JavaScript puro, sem frameworks e sem backend.
+- Lógica em funções puras (`gardd-core.js`), cobertas por testes em Node.js.
+- GitHub Pages para publicação e GitHub Actions para os testes automáticos.
+- Desenvolvido por uma pessoa, com apoio de IA (Devin) para gerar código a partir de tarefas especificadas, com revisão e testes.
 
 ## Estrutura do repositório
 
 - `index.html`: página do projeto com o importador (precisa de `gardd-core.js` na mesma pasta)
-- `gardd-core.js`: lógica de importação, agregação e sugestão de produto por post
-- `gardd-core.test.js`: testes da lógica
-- `gardd-icon.svg` e `gardd-icon-512.png`: ícone da marca
-
-## Roadmap
-
-Conexão automática com o Bling, integração com Instagram e TikTok, alertas de estoque e relatório de WhatsApp.
+- `gardd-core.js`: importação, agregação, sugestão de produto por post e recomendações
+- `gardd-core.test.js`: testes da lógica (`node gardd-core.test.js`)
+- `exemplos/`: CSVs fictícios para testar
+- `assets/`: ícone da marca
+- `.github/workflows/`: publicação no GitHub Pages e testes automáticos
 
 ## Sobre os dados
 
 Este repositório e a demonstração usam apenas **dados fictícios**. Nenhum dado real de lojas ou de clientes é publicado.
 
+## Licença
+
+Código publicado para avaliação do Hack Brasil 2026. Todos os direitos reservados. Para outros usos, entre em contato.
+
 ## Autor
 
-João, criador do Gardd.
+João Fernandes, criador do Gardd. LinkedIn: (https://www.linkedin.com/in/joaopedrofernandes7/)
