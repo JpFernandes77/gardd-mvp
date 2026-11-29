@@ -337,7 +337,7 @@ h1 .w{display:inline-block}
   function load(text) {
     $('out').hidden = true; result = null;
     var rows = C.parseCSV(text, C.detectDelimiter(text));
-    if (rows.length < 2 || rows[0].length < 2) { $('map').hidden = true; say('Não consegui separar as colunas. Confira se o arquivo é um CSV com cabeçalho.', true); return; }
+    if (rows.length < 2 || rows[0].length < 2) { $('map').hidden = true; say('Não consegui separar as colunas. Confira se o arquivo é um CSV com cabeçalho.', true); renderReport(); return; }
     var headers = rows.shift(), g = C.guessColumns(headers);
     data = { headers: headers, rows: rows };
     [['c-date', 'date'], ['c-product', 'product'], ['c-qty', 'qty'], ['c-value', 'value']].forEach(function (p) {
