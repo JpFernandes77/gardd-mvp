@@ -142,10 +142,16 @@
   // Sem número de pedido válido (vazio, só zeros ou sem letra/dígito, como "-") devolve null:
   // duas compras idênticas no mesmo dia podem ser legítimas.
   // Limitação: duas linhas iguais (mesmo item, quantidade e valor) no mesmo pedido contam uma vez.
+  // SKU da linha, ou '' se ausente ou sem letra/dígito (como "-").
+  function skuValido(r, m) {
+    var v = m.sku >= 0 ? (r[m.sku] || '').trim() : '';
+    return /[a-z0-9]/i.test(v) ? v : '';
+  }
+
   function dedupKey(r, m) {
     var order = m.order >= 0 ? (r[m.order] || '').trim() : '';
     if (!/[a-z0-9]/i.test(order) || /^0+$/.test(order)) return null;
-    var item = (m.sku >= 0 && (r[m.sku] || '').trim()) || (r[m.product] || '').trim();
+    var item = skuValido(r, m) || (r[m.product] || '').trim();
     var dt = parseDate(r[m.date]), qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1, val = parseNumber(r[m.value]);
     if (!item || !dt || isNaN(qty) || isNaN(val)) return null;
     var kind = classify(m.status >= 0 ? r[m.status] : '', qty, val);
@@ -175,7 +181,7 @@
       }
       used++;
       var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: dict() });
-      if (m.sku >= 0 && !p.sku) p.sku = (r[m.sku] || '').trim() || undefined;
+      if (!p.sku && skuValido(r, m)) p.sku = skuValido(r, m);
       p.units += qty; p.revenue += total;
       var w = weekStart(dt), k = byW[w] || (byW[w] = { week: w, units: 0, revenue: 0 });
       k.units += qty; k.revenue += total;

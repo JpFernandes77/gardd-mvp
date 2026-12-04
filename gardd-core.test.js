@@ -247,6 +247,8 @@ t('dedup: pedidos inválidos mantêm compras idênticas', C.aggregate([['-', '01
 const MDS = Object.assign({ status: 6 }, MD);
 const vd = C.aggregate([['9', '01/11/2026', 'A1', 'A', '1', '10', 'Atendido'], ['9', '01/11/2026', 'A1', 'A', '1', '10', 'Devolvido'], ['9', '01/11/2026', 'A1', 'A', '1', '10', 'Atendido']], MDS, false);
 t('dedup: devolução no mesmo pedido não é cópia da venda', [vd.used, vd.duplicates, vd.returns.rows, vd.total], [2, 1, 1, 0]);
+const semSku = C.aggregate([['9', '01/11/2026', '-', 'A', '1', '10'], ['9', '01/11/2026', '-', 'B', '1', '10'], ['9', '01/11/2026', '', 'B', '1', '10']], MD, false);
+t('dedup: SKU "-" usa o nome do produto', [semSku.used, semSku.duplicates, semSku.products.map(p => p.sku)], [2, 1, [undefined, undefined]]);
 const CSV01 = [
   'Pedido;Data;SKU;Produto;Qtd;Valor total;Situação',
   '1001;03/11/2026;CAM-01;Camiseta Lisa;2;100,00;Atendido',
