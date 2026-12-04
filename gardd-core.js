@@ -138,11 +138,12 @@
   }
 
   // Chave para deduplicar linhas: pedido + item (SKU ou nome) + data + quantidade + valor.
-  // Sem número de pedido devolve null: duas compras idênticas no mesmo dia podem ser legítimas.
+  // Sem número de pedido válido (vazio, só zeros ou sem letra/dígito, como "-") devolve null:
+  // duas compras idênticas no mesmo dia podem ser legítimas.
   // Limitação: duas linhas iguais (mesmo item, quantidade e valor) no mesmo pedido contam uma vez.
   function dedupKey(r, m) {
     var order = m.order >= 0 ? (r[m.order] || '').trim() : '';
-    if (!order) return null;
+    if (!/[a-z0-9]/i.test(order) || /^0+$/.test(order)) return null;
     var item = (m.sku >= 0 && (r[m.sku] || '').trim()) || (r[m.product] || '').trim();
     var dt = parseDate(r[m.date]), qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1, val = parseNumber(r[m.value]);
     if (!item || !dt || isNaN(qty) || isNaN(val)) return null;
@@ -189,6 +190,31 @@
       products: products, weeks: weeks, total: total, used: used, skipped: skipped, duplicates: duplicates, returns: returns, canceled: canceled,
       from: from && from.toISOString().slice(0, 10), to: to && to.toISOString().slice(0, 10)
     };
+  }
+
+  // Converte os valores dos seletores de colunas (texto) no mapeamento de aggregate.
+  // Campo ausente, vazio ou inválido vira -1 (sem coluna).
+  var CAMPOS = ['date', 'product', 'qty', 'value', 'sku', 'order', 'status'];
+  function columnMap(sel) {
+    var m = {};
+    CAMPOS.forEach(function (k) {
+      var v = sel && sel[k] != null ? String(sel[k]).trim() : '';
+      m[k] = /^\d+$/.test(v) ? +v : -1;
+    });
+    return m;
+  }
+
+  // Resumo da importação de vendas, com todos os contadores.
+  function resumoVendas(r) {
+    var brl = function (n) { return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+    var pl = function (n, um, varios) { return n + ' ' + (n === 1 ? um : varios); };
+    var dia = function (d) { return d ? d.split('-').reverse().join('/') : '-'; };
+    return pl(r.used, 'linha importada', 'linhas importadas') + ', ' +
+      pl(r.skipped, 'ignorada', 'ignoradas') + ' (dados incompletos), ' +
+      pl(r.returns.rows, 'devolução', 'devoluções') + (r.returns.rows ? ' (' + brl(r.returns.revenue) + ' descontados)' : '') + ', ' +
+      pl(r.canceled.rows, 'cancelamento', 'cancelamentos') + (r.canceled.rows ? ' (' + brl(r.canceled.revenue) + ' fora do total)' : '') + ' e ' +
+      pl(r.duplicates, 'linha repetida', 'linhas repetidas') + (r.duplicates ? ' (ignoradas)' : '') +
+      ', de ' + dia(r.from) + ' a ' + dia(r.to) + '. Total: ' + brl(r.total) + '.';
   }
 
   // ---- Limites ----
@@ -445,7 +471,8 @@
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,
     recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,
     ANO_MIN: ANO_MIN, ANO_MAX: ANO_MAX, MAX_SEMANAS: MAX_SEMANAS,
-    LIMITES: LIMITES, erroTamanho: erroTamanho, erroLinhas: erroLinhas
+    LIMITES: LIMITES, erroTamanho: erroTamanho, erroLinhas: erroLinhas,
+    columnMap: columnMap, resumoVendas: resumoVendas
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GarddCore = api;
