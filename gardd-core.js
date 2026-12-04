@@ -5,11 +5,19 @@
     return t.indexOf('\uFFFD') >= 0 ? new TextDecoder('windows-1252').decode(buf) : t;
   }
 
+  // Lê até 20 linhas (respeitando aspas) com cada separador e escolhe o que dá
+  // mais linhas com o mesmo número de colunas do cabeçalho; empate: mais colunas, depois ; , tab.
   function detectDelimiter(text) {
-    var line = text.split(/\r?\n/)[0] || '', best = ';', max = -1;
+    var LIM = 65536, sample = String(text || '').slice(0, LIM), best = ';', score = 0;
     [';', ',', '\t'].forEach(function (d) {
-      var n = line.split(d).length - 1;
-      if (n > max) { max = n; best = d; }
+      var rows = parseCSV(sample, d);
+      if (text.length > LIM && rows.length > 1) rows.pop();
+      rows = rows.slice(0, 20);
+      var n = rows.length ? rows[0].length : 0;
+      if (n < 2) return;
+      var same = rows.filter(function (r) { return r.length === n; }).length;
+      var sc = same / rows.length * 1000 + Math.min(n, 999);
+      if (sc > score) { score = sc; best = d; }
     });
     return best;
   }
@@ -74,21 +82,39 @@
 
   function norm(h) { return String(h).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
-  function guessColumns(headers) {
-    var H = headers.map(norm);
-    function find(keys) {
-      for (var k = 0; k < keys.length; k++)
-        for (var i = 0; i < H.length; i++) if (H[i].indexOf(keys[k]) >= 0) return i;
+  // Procura a coluna de cada campo: primeiro cabeçalho idêntico a uma chave, depois que
+  // contém a chave sem palavras a evitar (ex.: "Nome do cliente" para produto) e, por fim,
+  // qualquer um que contenha a chave (exceto em campos estritos). Colunas já usadas ficam de fora.
+  function finder(headers) {
+    var H = headers.map(function (h) { return norm(h).replace(/[^a-z0-9]+/g, ' ').trim(); }), taken = [];
+    return function (keys, avoid, strict) {
+      avoid = avoid || [];
+      function free(i) { return taken.indexOf(i) < 0; }
+      function bad(i) { return avoid.some(function (a) { return H[i].indexOf(a) >= 0; }); }
+      var tests = [function (i, k) { return H[i] === k; }, function (i, k) { return H[i].indexOf(k) >= 0 && !bad(i); }];
+      if (!strict) tests.push(function (i, k) { return H[i].indexOf(k) >= 0; });
+      for (var p = 0; p < tests.length; p++)
+        for (var k = 0; k < keys.length; k++)
+          for (var i = 0; i < H.length; i++)
+            if (free(i) && tests[p](i, keys[k])) { taken.push(i); return i; }
       return -1;
-    }
-    var value = find(['valor total', 'total', 'valor', 'preco', 'price']);
+    };
+  }
+
+  // Devolve o índice de cada coluna (-1 se não achar). sku, order e status são opcionais.
+  function guessColumns(headers) {
+    var find = finder(headers), H = headers.map(norm);
+    var date = find(['data', 'date', 'emissao'], ['entrega', 'previs', 'vencimento', 'nascimento']);
+    var product = find(['descricao', 'produto', 'item', 'nome', 'sku'], ['cliente', 'comprador', 'vendedor', 'transportad', 'contato', 'loja']);
+    var qty = find(['quant', 'qtd', 'qtde']);
+    var value = find(['valor total', 'total', 'valor', 'preco', 'price'], ['frete', 'desconto', 'imposto', 'taxa', 'comiss']);
+    var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'], ['data', 'valor', 'situacao', 'status', 'total'], true);
+    var sku = find(['sku', 'codigo do produto', 'codigo', 'referencia'], ['pedido', 'cliente', 'rastreio', 'nota'], true);
     return {
-      date: find(['data', 'date', 'emissao']),
-      product: find(['descricao', 'produto', 'item', 'nome', 'sku']),
-      qty: find(['quant', 'qtd', 'qtde']),
-      value: value,
+      date: date, product: product, qty: qty, value: value,
       unitPrice: value >= 0 && /unit/.test(H[value]),
-      status: find(['situacao', 'status'])
+      status: find(['situacao', 'status'], [], true),
+      sku: sku, order: order
     };
   }
 
@@ -151,12 +177,7 @@
   // ---- Posts ----
 
   function guessPostColumns(headers) {
-    var H = headers.map(norm);
-    function find(keys) {
-      for (var k = 0; k < keys.length; k++)
-        for (var i = 0; i < H.length; i++) if (H[i].indexOf(keys[k]) >= 0) return i;
-      return -1;
-    }
+    var find = finder(headers);
     return {
       date: find(['data', 'date', 'dia', 'publica']),
       platform: find(['plataforma', 'rede', 'platform', 'canal']),

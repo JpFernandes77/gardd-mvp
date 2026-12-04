@@ -49,10 +49,35 @@ t('semana começa na segunda (domingo)', C.weekStart(C.parseDate('08/11/2026')),
 t('semana começa na segunda (segunda)', C.weekStart(C.parseDate('09/11/2026')), '2026-11-09');
 t('separador ;', C.detectDelimiter('a;b;c'), ';');
 t('separador ,', C.detectDelimiter('a,b,c'), ',');
+// Separadores
+t('separador tab', C.detectDelimiter('a\tb\tc\n1\t2\t3'), '\t');
+t('vírgula decimal não engana o ;', C.detectDelimiter('Data;Produto;Valor\n01/11/2026;Camiseta, azul;1,50\n02/11/2026;Boné;2,00'), ';');
+t('; dentro de aspas não engana a ,', C.detectDelimiter('Data,Produto,Valor\n01/11/2026,"Kit; 2 peças",10.5\n02/11/2026,"Bola; azul",3'), ',');
+t('cabeçalho com aspas e vírgula', C.detectDelimiter('"Valor, total";Data;Produto\n10;01/11/2026;A'), ';');
+t('maioria das linhas consistente', C.detectDelimiter('Data,Legenda\n01/11/2026,Oi; tudo bem\n02/11/2026,Olá'), ',');
+t('texto sem separador usa ;', C.detectDelimiter('só uma coluna'), ';');
+t('texto vazio usa ;', C.detectDelimiter(''), ';');
+t('BOM no início', C.detectDelimiter('\uFEFFa,b\n1,2'), ',');
 t('aspas e quebra de linha', C.parseCSV('a;b\n"x;y";"z ""q"""\r\n1;2', ';'), [['a', 'b'], ['x;y', 'z "q"'], ['1', '2']]);
 t('Windows-1252', C.decode(Buffer.from('Descrição;Qtd\nCamiseta Pé;1\n', 'latin1')).split('\n')[1], 'Camiseta Pé;1');
 const rows = C.parseCSV(C.SAMPLE, C.detectDelimiter(C.SAMPLE)), m = C.guessColumns(rows.shift());
 t('colunas sugeridas', [m.date, m.product, m.qty, m.value, m.unitPrice], [0, 1, 2, 3, true]);
+// Cabeçalhos
+const G = h => { const g = C.guessColumns(h); return [g.date, g.product, g.qty, g.value]; };
+t('data exata vence data de entrega', C.guessColumns(['Data de entrega', 'Data', 'Produto', 'Valor']).date, 1);
+t('produto exato vence descrição do frete', C.guessColumns(['Descrição do frete', 'Produto', 'Valor']).product, 1);
+t('nome do cliente não é produto', C.guessColumns(['Data', 'Nome do cliente', 'Item', 'Valor']).product, 2);
+t('valor do frete não é valor', C.guessColumns(['Data', 'Produto', 'Valor do frete', 'Valor']).value, 3);
+t('valor total vence valor unitário', C.guessColumns(['Data', 'Produto', 'Valor unitário', 'Valor total']).value, 3);
+t('sem alternativa, ainda sugere', C.guessColumns(['Data de entrega', 'Nome do cliente', 'Valor']).date, 0);
+t('mesma coluna não serve a dois campos', new Set(G(['Data', 'Produto', 'Quantidade', 'Total'])).size, 4);
+t('SKU sozinho vira produto', C.guessColumns(['SKU', 'Data', 'Valor']).product, 0);
+t('cabeçalho com acento e pontuação', G(['Emissão', 'Descrição', 'Qtd.', 'Preço']), [0, 1, 2, 3]);
+t('nada reconhecido', G(['x', 'y']), [-1, -1, -1, -1]);
+const gb = C.guessColumns(['Número do pedido', 'Data', 'Código (SKU)', 'Descrição', 'Quantidade', 'Valor unitário', 'Valor total']);
+t('exportação do Bling', [gb.order, gb.date, gb.sku, gb.product, gb.qty, gb.value, gb.unitPrice], [0, 1, 2, 3, 4, 6, false]);
+t('data do pedido não é número do pedido', C.guessColumns(['Data do pedido', 'Produto', 'Valor']).order, -1);
+t('posts: legenda exata', C.guessPostColumns(['Data', 'Texto alternativo', 'Legenda']).caption, 2);
 const a = C.aggregate(rows, m, m.unitPrice);
 t('linhas usadas', [a.used, a.skipped], [14, 0]);
 t('produto campeão', a.products[0].name, 'Produto C');
