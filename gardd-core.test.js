@@ -225,5 +225,31 @@ t('semanal: semana inválida nas vendas', C.serieSemanal({ weeks: [{ week: 'xx' 
 t('agregação ignora datas inexistentes', C.aggregate([['31/02/2026', 'P', '1', '10'], ['01/01/1500', 'P', '1', '10'], ['01/03/2026', 'P', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false).skipped, 2);
 t('semanal: sem dados', C.serieSemanal(null, [], 'X'), []);
 
+// CSVs de demonstração (exemplos/)
+const fs = require('fs'), path = require('path');
+const ler = f => C.decode(fs.readFileSync(path.join(__dirname, 'exemplos', f)));
+const vt = ler('vendas-teste.csv'), pt = ler('posts-teste.csv');
+t('exemplo vendas: separador', C.detectDelimiter(vt), ';');
+const vr = C.parseCSV(vt, ';'), vh = vr.shift(), vg = C.guessColumns(vh);
+const vm = { date: vg.date, product: vg.product, qty: vg.qty, value: vg.value };
+const va = C.aggregate(vr, vm, vg.unitPrice);
+t('exemplo vendas: 88 importadas, 2 ignoradas', [va.used, va.skipped], [88, 2]);
+t('exemplo vendas: total R$ 26.986,30', Math.round(va.total * 100) / 100, 26986.3);
+t('exemplo vendas: sem devoluções nem duplicadas', [va.returns.rows, va.canceled.rows, va.duplicates], [0, 0, 0]);
+t('exemplo vendas: com pedido e SKU, mesmo resultado', (b => [b.used, Math.round(b.total * 100) / 100, b.duplicates])(C.aggregate(vr, vg, vg.unitPrice)), [88, 26986.3, 0]);
+const vn = C.productNames(vr, vm.product);
+t('exemplo vendas: 6 produtos', vn.length, 6);
+const vp = C.parsePosts(pt);
+t('exemplo posts: separador', C.detectDelimiter(pt), ';');
+t('exemplo posts: 30 lidos, 1 sem data ignorado', [vp.posts.length, vp.skipped], [30, 1]);
+const vs = C.suggestPosts(vp.posts, vn).map(p => ({ date: p.date, product: p.product, generic: /raquete ou borracha/i.test(p.caption) }));
+const vrel = C.relatorio(va, vs);
+t('exemplo: 26 posts com produto', vrel.postsComProduto, 26);
+const vac = {}; vrel.recomendacoes.forEach(r => { vac[r.name] = r.action; });
+t('exemplo: Raquete Pro Carbono é regar', vac['Raquete Pro Carbono'], 'regar');
+t('exemplo: Bolinha 3 Estrelas é podar', vac['Bolinha 3 Estrelas'], 'podar');
+t('exemplo: série semanal da raquete soma a receita', Math.round(C.serieSemanal(va, vs, 'Raquete Pro Carbono').reduce((x, w) => x + w.revenue, 0) * 100) / 100,
+  Math.round(va.products.filter(p => p.name === 'Raquete Pro Carbono')[0].revenue * 100) / 100);
+
 console.log(ok + ' ok, ' + bad + ' falhas');
 process.exit(bad ? 1 : 0);
