@@ -119,6 +119,14 @@ const semPedido = C.aggregate(dup.map(r => ['', ...r.slice(1)]), MD, false);
 t('sem número de pedido, compras idênticas são mantidas', [semPedido.used, semPedido.duplicates, semPedido.total], [4, 0, 40]);
 t('sem mapear pedido, nada é deduplicado', C.aggregate(dup, { date: 1, product: 3, qty: 4, value: 5 }, false).used, 4);
 t('exemplo sem pedido: zero duplicadas', a.duplicates, 0);
+// Limites
+t('arquivo dentro do limite', C.erroTamanho(C.LIMITES.bytes), null);
+t('arquivo grande demais', C.erroTamanho(C.LIMITES.bytes + 1), 'O arquivo tem 10,1 MB e o limite é 10,0 MB. Exporte um período menor.');
+t('arquivo de 25 MB', C.erroTamanho(25 * 1024 * 1024), 'O arquivo tem 25,0 MB e o limite é 10,0 MB. Exporte um período menor.');
+t('linhas dentro do limite', C.erroLinhas(C.LIMITES.linhas, C.LIMITES.linhas, 'linhas'), null);
+t('linhas demais', C.erroLinhas(123456, C.LIMITES.linhas, 'linhas'), 'O arquivo tem 123.456 linhas e o limite é 100.000. Exporte um período menor.');
+t('posts demais', C.erroLinhas(5001, C.LIMITES.posts, 'posts'), 'O arquivo tem 5.001 posts e o limite é 5.000. Exporte um período menor.');
+t('limites definidos', C.LIMITES, { bytes: 10485760, linhas: 100000, posts: 5000 });
 // Nomes perigosos como chave
 const perigo = C.aggregate([['01/11/2026', '__proto__', '1', '10'], ['02/11/2026', 'constructor', '2', '5'], ['03/11/2026', 'toString', '1', '1'],
   ['04/11/2026', 'hasOwnProperty', '1', '1'], ['04/11/2026', '__proto__', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false);

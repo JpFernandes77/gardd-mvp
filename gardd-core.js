@@ -181,6 +181,19 @@
     };
   }
 
+  // ---- Limites ----
+  // Protegem a aba de travar: ~100 mil linhas de pedido cabem em 10 MB.
+  var LIMITES = { bytes: 10 * 1024 * 1024, linhas: 100000, posts: 5000 };
+  function milhar(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function mb(n) { return (Math.ceil(n / 104857.6) / 10).toFixed(1).replace('.', ',') + ' MB'; }
+  // Devolve a mensagem de erro, ou null se estiver dentro do limite.
+  function erroTamanho(bytes) {
+    return bytes > LIMITES.bytes ? 'O arquivo tem ' + mb(bytes) + ' e o limite é ' + mb(LIMITES.bytes) + '. Exporte um período menor.' : null;
+  }
+  function erroLinhas(n, max, nome) {
+    return n > max ? 'O arquivo tem ' + milhar(n) + ' ' + nome + ' e o limite é ' + milhar(max) + '. Exporte um período menor.' : null;
+  }
+
   // Dados fictícios para demonstração.
   var SAMPLE = 'Data;Produto;Quantidade;Valor unitário\n' + [
     '02/11/2026;Produto A;1;89,90', '03/11/2026;Produto C;2;249,00', '04/11/2026;Produto B;1;129,90',
@@ -421,7 +434,8 @@
     guessPostColumns: guessPostColumns, parsePosts: parsePosts, productNames: productNames,
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,
     recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,
-    ANO_MIN: ANO_MIN, ANO_MAX: ANO_MAX, MAX_SEMANAS: MAX_SEMANAS
+    ANO_MIN: ANO_MIN, ANO_MAX: ANO_MAX, MAX_SEMANAS: MAX_SEMANAS,
+    LIMITES: LIMITES, erroTamanho: erroTamanho, erroLinhas: erroLinhas
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GarddCore = api;
