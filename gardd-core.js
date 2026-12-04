@@ -118,12 +118,13 @@
     var product = find(['descricao', 'produto', 'item', 'nome', 'sku'], ['cliente', 'comprador', 'vendedor', 'transportad', 'contato', 'loja', 'frete']);
     var qty = find(['quant', 'qtd', 'qtde']);
     var value = find(['valor total', 'total', 'valor', 'preco', 'price'], ['frete', 'desconto', 'imposto', 'taxa', 'comiss', 'itens', 'quant', 'qtd', 'unidades']);
-    var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'], ['data', 'valor', 'situacao', 'status', 'total'], true);
+    var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'],
+      ['data', 'valor', 'situacao', 'status', 'total', 'tipo', 'canal', 'origem', 'forma', 'pagamento', 'frete', 'loja', 'cliente', 'observ', 'item', 'qtd', 'quant'], true);
     var sku = find(['sku', 'codigo do produto', 'codigo', 'referencia'], ['pedido', 'cliente', 'rastreio', 'nota'], true);
     return {
       date: date, product: product, qty: qty, value: value,
       unitPrice: value >= 0 && /unit/.test(H[value]),
-      status: find(['situacao', 'status'], [], true),
+      status: find(['situacao', 'status'], ['pagamento', 'entrega', 'envio', 'nota', 'nf', 'rastreio', 'estoque'], true),
       sku: sku, order: order
     };
   }
