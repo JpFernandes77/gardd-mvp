@@ -55,6 +55,8 @@ t('vírgula decimal não engana o ;', C.detectDelimiter('Data;Produto;Valor\n01/
 t('; dentro de aspas não engana a ,', C.detectDelimiter('Data,Produto,Valor\n01/11/2026,"Kit; 2 peças",10.5\n02/11/2026,"Bola; azul",3'), ',');
 t('cabeçalho com aspas e vírgula', C.detectDelimiter('"Valor, total";Data;Produto\n10;01/11/2026;A'), ';');
 t('maioria das linhas consistente', C.detectDelimiter('Data,Legenda\n01/11/2026,Oi; tudo bem\n02/11/2026,Olá'), ',');
+t('cabeçalho com vírgula e coluna final omitida', C.detectDelimiter('Data;Produto;Valor (R$, total);Obs\n01/11/2026;Bola;10,50\n02/11/2026;Rede;20,00'), ';');
+t('cabeçalho sozinho', C.detectDelimiter('Data,Produto,Valor'), ',');
 t('texto sem separador usa ;', C.detectDelimiter('só uma coluna'), ';');
 t('texto vazio usa ;', C.detectDelimiter(''), ';');
 t('BOM no início', C.detectDelimiter('\uFEFFa,b\n1,2'), ',');

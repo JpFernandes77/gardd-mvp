@@ -5,18 +5,21 @@
     return t.indexOf('\uFFFD') >= 0 ? new TextDecoder('windows-1252').decode(buf) : t;
   }
 
-  // Lê até 20 linhas (respeitando aspas) com cada separador e escolhe o que dá
-  // mais linhas com o mesmo número de colunas do cabeçalho; empate: mais colunas, depois ; , tab.
+  // Lê até 20 linhas (respeitando aspas) com cada separador e escolhe o que dá às linhas
+  // de dados o mesmo número de colunas (o cabeçalho não conta, pois pode ter colunas finais
+  // que os dados omitem). Empate: mais colunas, depois ; , tab.
   function detectDelimiter(text) {
     var LIM = 65536, sample = String(text || '').slice(0, LIM), best = ';', score = 0;
     [';', ',', '\t'].forEach(function (d) {
       var rows = parseCSV(sample, d);
       if (text.length > LIM && rows.length > 1) rows.pop();
       rows = rows.slice(0, 20);
-      var n = rows.length ? rows[0].length : 0;
+      if (rows.length > 1) rows = rows.slice(1);
+      var freq = {}, n = 0;
+      rows.forEach(function (r) { freq[r.length] = (freq[r.length] || 0) + 1; });
+      Object.keys(freq).forEach(function (c) { if (freq[c] > (freq[n] || 0) || (freq[c] === freq[n] && +c > n)) n = +c; });
       if (n < 2) return;
-      var same = rows.filter(function (r) { return r.length === n; }).length;
-      var sc = same / rows.length * 1000 + Math.min(n, 999);
+      var sc = freq[n] / rows.length * 1000 + Math.min(n, 999);
       if (sc > score) { score = sc; best = d; }
     });
     return best;
