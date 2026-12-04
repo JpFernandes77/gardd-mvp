@@ -118,12 +118,13 @@
     var product = find(['descricao', 'produto', 'item', 'nome', 'sku'], ['cliente', 'comprador', 'vendedor', 'transportad', 'contato', 'loja', 'frete']);
     var qty = find(['quant', 'qtd', 'qtde']);
     var value = find(['valor total', 'total', 'valor', 'preco', 'price'], ['frete', 'desconto', 'imposto', 'taxa', 'comiss', 'itens', 'quant', 'qtd', 'unidades']);
-    var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'], ['data', 'valor', 'situacao', 'status', 'total'], true);
+    var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'],
+      ['data', 'valor', 'situacao', 'status', 'total', 'tipo', 'canal', 'origem', 'forma', 'pagamento', 'frete', 'loja', 'cliente', 'observ', 'item', 'qtd', 'quant'], true);
     var sku = find(['sku', 'codigo do produto', 'codigo', 'referencia'], ['pedido', 'cliente', 'rastreio', 'nota'], true);
     return {
       date: date, product: product, qty: qty, value: value,
       unitPrice: value >= 0 && /unit/.test(H[value]),
-      status: find(['situacao', 'status'], [], true),
+      status: find(['situacao', 'status'], ['pagamento', 'entrega', 'envio', 'nota', 'nf', 'rastreio', 'estoque'], true),
       sku: sku, order: order
     };
   }
@@ -137,16 +138,25 @@
     return qty < 0 || val < 0 ? 'devolucao' : 'venda';
   }
 
-  // Chave para deduplicar linhas: pedido + item (SKU ou nome) + data + quantidade + valor.
-  // Sem número de pedido devolve null: duas compras idênticas no mesmo dia podem ser legítimas.
+  // Chave para deduplicar linhas: pedido + item (SKU ou nome) + data + quantidade + valor + tipo
+  // (venda, devolução ou cancelamento), para uma devolução não ser descartada como cópia da venda.
+  // Sem número de pedido válido (vazio, só zeros ou sem letra/dígito, como "-") devolve null:
+  // duas compras idênticas no mesmo dia podem ser legítimas.
   // Limitação: duas linhas iguais (mesmo item, quantidade e valor) no mesmo pedido contam uma vez.
+  // SKU da linha, ou '' se ausente ou sem letra/dígito (como "-").
+  function skuValido(r, m) {
+    var v = m.sku >= 0 ? (r[m.sku] || '').trim() : '';
+    return /[a-z0-9]/i.test(v) ? v : '';
+  }
+
   function dedupKey(r, m) {
     var order = m.order >= 0 ? (r[m.order] || '').trim() : '';
-    if (!order) return null;
-    var item = (m.sku >= 0 && (r[m.sku] || '').trim()) || (r[m.product] || '').trim();
+    if (!/[a-z0-9]/i.test(order) || /^0+$/.test(order)) return null;
+    var item = skuValido(r, m) || (r[m.product] || '').trim();
     var dt = parseDate(r[m.date]), qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1, val = parseNumber(r[m.value]);
     if (!item || !dt || isNaN(qty) || isNaN(val)) return null;
-    return [order, norm(item), dt.toISOString().slice(0, 10), qty, val].join('|');
+    var kind = classify(m.status >= 0 ? r[m.status] : '', qty, val);
+    return [order, norm(item), dt.toISOString().slice(0, 10), qty, val, kind].join('|');
   }
 
   // m: { date, product, qty, value } e, opcionais, status (situação), sku e order (pedido).
@@ -172,7 +182,7 @@
       }
       used++;
       var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: dict() });
-      if (m.sku >= 0 && !p.sku) p.sku = (r[m.sku] || '').trim() || undefined;
+      if (!p.sku && skuValido(r, m)) p.sku = skuValido(r, m);
       p.units += qty; p.revenue += total;
       var w = weekStart(dt), k = byW[w] || (byW[w] = { week: w, units: 0, revenue: 0 });
       k.units += qty; k.revenue += total;
@@ -189,6 +199,31 @@
       products: products, weeks: weeks, total: total, used: used, skipped: skipped, duplicates: duplicates, returns: returns, canceled: canceled,
       from: from && from.toISOString().slice(0, 10), to: to && to.toISOString().slice(0, 10)
     };
+  }
+
+  // Converte os valores dos seletores de colunas (texto) no mapeamento de aggregate.
+  // Campo ausente, vazio ou inválido vira -1 (sem coluna).
+  var CAMPOS = ['date', 'product', 'qty', 'value', 'sku', 'order', 'status'];
+  function columnMap(sel) {
+    var m = {};
+    CAMPOS.forEach(function (k) {
+      var v = sel && sel[k] != null ? String(sel[k]).trim() : '';
+      m[k] = /^\d+$/.test(v) ? +v : -1;
+    });
+    return m;
+  }
+
+  // Resumo da importação de vendas, com todos os contadores.
+  function resumoVendas(r) {
+    var brl = function (n) { return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+    var pl = function (n, um, varios) { return n + ' ' + (n === 1 ? um : varios); };
+    var dia = function (d) { return d ? d.split('-').reverse().join('/') : '-'; };
+    return pl(r.used, 'linha importada', 'linhas importadas') + ', ' +
+      pl(r.skipped, 'ignorada', 'ignoradas') + ' (dados incompletos), ' +
+      pl(r.returns.rows, 'devolução', 'devoluções') + (r.returns.rows ? ' (' + brl(r.returns.revenue) + ' descontados)' : '') + ', ' +
+      pl(r.canceled.rows, 'cancelamento', 'cancelamentos') + (r.canceled.rows ? ' (' + brl(r.canceled.revenue) + ' fora do total)' : '') + ' e ' +
+      pl(r.duplicates, 'linha repetida', 'linhas repetidas') + (r.duplicates ? ' (ignoradas)' : '') +
+      ', de ' + dia(r.from) + ' a ' + dia(r.to) + '. Total: ' + brl(r.total) + '.';
   }
 
   // ---- Limites ----
@@ -445,7 +480,8 @@
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,
     recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,
     ANO_MIN: ANO_MIN, ANO_MAX: ANO_MAX, MAX_SEMANAS: MAX_SEMANAS,
-    LIMITES: LIMITES, erroTamanho: erroTamanho, erroLinhas: erroLinhas
+    LIMITES: LIMITES, erroTamanho: erroTamanho, erroLinhas: erroLinhas,
+    columnMap: columnMap, resumoVendas: resumoVendas
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GarddCore = api;

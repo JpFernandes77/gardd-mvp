@@ -262,6 +262,9 @@ h1 .w{display:inline-block}
         <label>Quantidade<select id="c-qty"></select></label>
         <label>Valor<select id="c-value"></select></label>
         <label>O valor é<select id="c-kind"><option value="total">Total da linha</option><option value="unit">Preço unitário</option></select></label>
+        <label>SKU / código do produto (opcional)<select id="c-sku"></select></label>
+        <label>Número do pedido (opcional)<select id="c-order"></select></label>
+        <label>Situação do pedido (opcional)<select id="c-status"></select></label>
       </div>
       <button id="go" type="button">Importar</button>
     </div>
@@ -334,6 +337,12 @@ h1 .w{display:inline-block}
   var num = function (n) { return n.toLocaleString('pt-BR'); };
   function say(t, err) { $('msg').textContent = t; $('msg').className = err ? 'err' : ''; }
 
+  var OPCIONAIS = {
+    sku: '(sem coluna)',
+    order: '(sem coluna: não remove repetidas)',
+    status: '(sem coluna: negativo = devolução)'
+  };
+
   function load(text) {
     $('out').hidden = true; result = null;
     var rows = C.parseCSV(text, C.detectDelimiter(text));
@@ -342,9 +351,11 @@ h1 .w{display:inline-block}
     if (tooMany) { $('map').hidden = true; data = null; say(tooMany, true); renderReport(); return; }
     var headers = rows.shift(), g = C.guessColumns(headers);
     data = { headers: headers, rows: rows };
-    [['c-date', 'date'], ['c-product', 'product'], ['c-qty', 'qty'], ['c-value', 'value']].forEach(function (p) {
+    [['c-date', 'date'], ['c-product', 'product'], ['c-qty', 'qty'], ['c-value', 'value'],
+     ['c-sku', 'sku'], ['c-order', 'order'], ['c-status', 'status']].forEach(function (p) {
       var s = $(p[0]); s.textContent = '';
       if (p[1] === 'qty') s.add(new Option('(sem coluna: conta 1 por linha)', -1));
+      if (OPCIONAIS[p[1]]) s.add(new Option(OPCIONAIS[p[1]], -1));
       headers.forEach(function (h, i) { s.add(new Option(h, i)); });
       s.value = g[p[1]];
     });
@@ -689,14 +700,11 @@ h1 .w{display:inline-block}
   });
 
   function importSales() {
-    var m = { date: +$('c-date').value, product: +$('c-product').value, qty: +$('c-qty').value, value: +$('c-value').value };
+    var m = C.columnMap({ date: $('c-date').value, product: $('c-product').value, qty: $('c-qty').value, value: $('c-value').value,
+      sku: $('c-sku').value, order: $('c-order').value, status: $('c-status').value });
     result = C.aggregate(data.rows, m, $('c-kind').value === 'unit');
     if (!result.used) { $('out').hidden = true; say('Nenhuma linha válida. Confira se escolheu as colunas certas de data, produto e valor.', true); renderReport(); return; }
-    $('sum').textContent = result.used + ' linhas importadas' + (result.skipped ? ', ' + result.skipped + ' ignoradas (dados incompletos)' : '') +
-      (result.returns.rows ? ', ' + result.returns.rows + ' devoluções descontadas (' + brl(result.returns.revenue) + ')' : '') +
-      (result.canceled.rows ? ', ' + result.canceled.rows + ' cancelamentos fora do total' : '') +
-      (result.duplicates ? ', ' + result.duplicates + ' repetidas ignoradas' : '') +
-      ' de ' + result.from.split('-').reverse().join('/') + ' a ' + result.to.split('-').reverse().join('/') + '. Total: ' + brl(result.total) + '.';
+    $('sum').textContent = C.resumoVendas(result);
     table($('t-prod'), ['Produto', 'Unidades', 'Receita', '% da receita'], result.products.map(function (p) {
       return [p.name, num(p.units), brl(p.revenue), { text: (p.share * 100).toFixed(1).replace('.', ',') + '%', bar: p.share }];
     }));

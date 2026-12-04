@@ -83,6 +83,9 @@ t('valor total do item vence valor', C.guessColumns(['Data', 'Produto', 'Quantid
 t('descrição do produto vence SKU', [C.guessColumns(['Data', 'SKU', 'Descrição do produto', 'Valor']).product, C.guessColumns(['Data', 'SKU', 'Descrição do produto', 'Valor']).sku], [2, 1]);
 t('total de itens não é valor', C.guessColumns(['Data', 'Produto', 'Valor', 'Total de itens']).value, 2);
 t('total de itens fica para correção manual da quantidade', C.guessColumns(['Data', 'Produto', 'Valor', 'Total de itens']).qty, -1);
+t('tipo de pedido não é número do pedido', C.guessColumns(['Data', 'Produto', 'Valor', 'Tipo de pedido']).order, -1);
+t('status do pagamento não é situação', C.guessColumns(['Data', 'Produto', 'Valor', 'Status do pagamento']).status, -1);
+t('situação do pedido é situação', C.guessColumns(['Data', 'Produto', 'Valor', 'Status do pagamento', 'Situação do pedido']).status, 4);
 t('posts: legenda exata', C.guessPostColumns(['Data', 'Texto alternativo', 'Legenda']).caption, 2);
 const a = C.aggregate(rows, m, m.unitPrice);
 t('linhas usadas', [a.used, a.skipped], [14, 0]);
@@ -113,8 +116,8 @@ t('coluna de situação sugerida', C.guessColumns(['Data', 'Produto', 'Valor', '
 // Deduplicação
 const MD = { order: 0, date: 1, sku: 2, product: 3, qty: 4, value: 5 };
 const linha = (o, d, sku, n, q, v) => [o, d, sku, n, q, v];
-t('chave com pedido e SKU', C.dedupKey(linha('48211', '26/10/2026', 'BOL-003', 'Bolinha', '3', '119,70'), MD), '48211|bol-003|2026-10-26|3|119.7');
-t('chave sem SKU usa o nome', C.dedupKey(linha('1', '26/10/2026', '', 'Bolinha Ç', '1', '10'), MD), '1|bolinha c|2026-10-26|1|10');
+t('chave com pedido e SKU', C.dedupKey(linha('48211', '26/10/2026', 'BOL-003', 'Bolinha', '3', '119,70'), MD), '48211|bol-003|2026-10-26|3|119.7|venda');
+t('chave sem SKU usa o nome', C.dedupKey(linha('1', '26/10/2026', '', 'Bolinha Ç', '1', '10'), MD), '1|bolinha c|2026-10-26|1|10|venda');
 t('sem pedido não há chave', C.dedupKey(linha('', '26/10/2026', 'X', 'Y', '1', '10'), MD), null);
 t('sem coluna de pedido não há chave', C.dedupKey(linha('1', '26/10/2026', 'X', 'Y', '1', '10'), { date: 1, product: 3, qty: 4, value: 5 }), null);
 const dup = [linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'B1', 'B', '1', '10'), linha('2', '01/11/2026', 'A1', 'A', '1', '10')];
@@ -231,6 +234,60 @@ t('semanal: semana inválida nas vendas', C.serieSemanal({ weeks: [{ week: 'xx' 
 t('agregação ignora datas inexistentes', C.aggregate([['31/02/2026', 'P', '1', '10'], ['01/01/1500', 'P', '1', '10'], ['01/03/2026', 'P', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false).skipped, 2);
 t('semanal: sem dados', C.serieSemanal(null, [], 'X'), []);
 
+// Mapeamento do importador (Etapa 0.1)
+t('columnMap converte os seletores', C.columnMap({ date: '1', product: '3', qty: '4', value: '6', sku: '2', order: '0', status: '7' }),
+  { date: 1, product: 3, qty: 4, value: 6, sku: 2, order: 0, status: 7 });
+t('columnMap: opcional sem coluna', C.columnMap({ date: '0', product: '1', qty: '-1', value: '2', sku: '-1' }),
+  { date: 0, product: 1, qty: -1, value: 2, sku: -1, order: -1, status: -1 });
+t('columnMap: valores inválidos', C.columnMap({ date: 'x', product: '', qty: '1.5', value: '__proto__', sku: null, order: ' 3 ' }),
+  { date: -1, product: -1, qty: -1, value: -1, sku: -1, order: 3, status: -1 });
+t('columnMap: vazio', C.columnMap(), { date: -1, product: -1, qty: -1, value: -1, sku: -1, order: -1, status: -1 });
+t('dedup: pedido "-" não é válido', C.dedupKey(['-', '01/11/2026', 'A1', 'A', '1', '10'], MD), null);
+t('dedup: pedido "0000" não é válido', C.dedupKey(['0000', '01/11/2026', 'A1', 'A', '1', '10'], MD), null);
+t('dedup: pedido com letras é válido', C.dedupKey(['PED-7', '01/11/2026', 'A1', 'A', '1', '10'], MD), 'PED-7|a1|2026-11-01|1|10|venda');
+t('dedup: pedidos inválidos mantêm compras idênticas', C.aggregate([['-', '01/11/2026', 'A1', 'A', '1', '10'], ['-', '01/11/2026', 'A1', 'A', '1', '10'], ['0', '01/11/2026', 'A1', 'A', '1', '10'], ['0', '01/11/2026', 'A1', 'A', '1', '10']], MD, false).used, 4);
+
+const MDS = Object.assign({ status: 6 }, MD);
+const vd = C.aggregate([['9', '01/11/2026', 'A1', 'A', '1', '10', 'Atendido'], ['9', '01/11/2026', 'A1', 'A', '1', '10', 'Devolvido'], ['9', '01/11/2026', 'A1', 'A', '1', '10', 'Atendido']], MDS, false);
+t('dedup: devolução no mesmo pedido não é cópia da venda', [vd.used, vd.duplicates, vd.returns.rows, vd.total], [2, 1, 1, 0]);
+const semSku = C.aggregate([['9', '01/11/2026', '-', 'A', '1', '10'], ['9', '01/11/2026', '-', 'B', '1', '10'], ['9', '01/11/2026', '', 'B', '1', '10']], MD, false);
+t('dedup: SKU "-" usa o nome do produto', [semSku.used, semSku.duplicates, semSku.products.map(p => p.sku)], [2, 1, [undefined, undefined]]);
+const CSV01 = [
+  'Pedido;Data;SKU;Produto;Qtd;Valor total;Situação',
+  '1001;03/11/2026;CAM-01;Camiseta Lisa;2;100,00;Atendido',
+  '1001;03/11/2026;CAM-01;Camiseta Lisa;2;100,00;Atendido',
+  '1002;04/11/2026;BON-02;Boné Aba Reta;1;50,00;Cancelado',
+  '1003;05/11/2026;CAM-01;Camiseta Lisa;1;50,00;Devolvido',
+  '1004;06/11/2026;MEI-03;Meia Esportiva;3;30,00;Em aberto',
+  ';06/11/2026;MEI-03;Meia Esportiva;1;10,00;Atendido',
+  ';06/11/2026;MEI-03;Meia Esportiva;1;10,00;Atendido',
+  '1005;31/02/2026;MEI-03;Meia Esportiva;1;10,00;Atendido'
+].join('\n');
+const r01 = C.parseCSV(CSV01, C.detectDelimiter(CSV01)), h01 = r01.shift(), g01 = C.guessColumns(h01);
+t('0.1: sugestões incluem sku, pedido e situação', [g01.order, g01.date, g01.sku, g01.product, g01.qty, g01.value, g01.status], [0, 1, 2, 3, 4, 5, 6]);
+const m01 = C.columnMap({ date: g01.date, product: g01.product, qty: g01.qty, value: g01.value, sku: g01.sku, order: g01.order, status: g01.status });
+const a01 = C.aggregate(r01, m01, g01.unitPrice);
+t('0.1: contadores', [a01.used, a01.skipped, a01.duplicates, a01.returns.rows, a01.canceled.rows], [5, 1, 1, 1, 1]);
+t('0.1: total líquido', a01.total, 100 - 50 + 30 + 10 + 10);
+t('0.1: devolução e cancelamento', [a01.returns, a01.canceled], [{ rows: 1, units: 1, revenue: 50 }, { rows: 1, revenue: 50 }]);
+t('0.1: produtos seguem agrupados por nome', a01.products.map(p => [p.name, p.sku, p.units]), [['Camiseta Lisa', 'CAM-01', 1], ['Meia Esportiva', 'MEI-03', 5]]);
+t('0.1: resumo completo', C.resumoVendas(a01),
+  '5 linhas importadas, 1 ignorada (dados incompletos), 1 devolução (R$\u00a050,00 descontados), 1 cancelamento (R$\u00a050,00 fora do total) e 1 linha repetida (ignoradas), de 03/11/2026 a 06/11/2026. Total: R$\u00a0100,00.');
+const corrigido = C.aggregate(r01, Object.assign({}, m01, { order: -1, status: -1 }), false);
+t('0.1: correção manual sem pedido nem situação', [corrigido.used, corrigido.duplicates, corrigido.canceled.rows, corrigido.returns.rows, corrigido.total], [7, 0, 0, 0, 350]);
+const mesmoNome = C.aggregate([['1', '01/11/2026', 'X-1', 'Kit', '1', '10'], ['2', '01/11/2026', 'X-2', 'Kit', '1', '20']], MD, false);
+t('0.1: SKUs diferentes com o mesmo nome continuam juntos', [mesmoNome.products.length, mesmoNome.products[0].revenue, mesmoNome.products[0].sku], [1, 30, 'X-1']);
+
+const amostra = C.parseCSV(C.SAMPLE, C.detectDelimiter(C.SAMPLE)), hA = amostra.shift(), gA = C.guessColumns(hA);
+t('0.1: demonstração não tem sku, pedido nem situação', [gA.sku, gA.order, gA.status], [-1, -1, -1]);
+const aA = C.aggregate(amostra, C.columnMap(gA), gA.unitPrice);
+t('0.1: demonstração com o mapeamento completo', [aA.used, aA.duplicates, Math.round(aA.total * 100) / 100], [14, 0, 3637.1]);
+t('0.1: resumo da demonstração', C.resumoVendas(aA),
+  '14 linhas importadas, 0 ignoradas (dados incompletos), 0 devoluções, 0 cancelamentos e 0 linhas repetidas, de 02/11/2026 a 19/11/2026. Total: R$\u00a03.637,10.');
+const antigo = 'data,produto,valor\n01/11/2026,Bola,10.50\n01/11/2026,Bola,10.50';
+const rO = C.parseCSV(antigo, C.detectDelimiter(antigo)), gO = C.guessColumns(rO.shift());
+t('0.1: CSV antigo sem colunas novas', (x => [x.used, x.total, x.duplicates])(C.aggregate(rO, C.columnMap(gO), gO.unitPrice)), [2, 21, 0]);
+
 // CSVs de demonstração (exemplos/)
 const fs = require('fs'), path = require('path');
 const ler = f => C.decode(fs.readFileSync(path.join(__dirname, 'exemplos', f)));
@@ -242,6 +299,7 @@ const va = C.aggregate(vr, vm, vg.unitPrice);
 t('exemplo vendas: 88 importadas, 2 ignoradas', [va.used, va.skipped], [88, 2]);
 t('exemplo vendas: total R$ 26.986,30', Math.round(va.total * 100) / 100, 26986.3);
 t('exemplo vendas: sem devoluções nem duplicadas', [va.returns.rows, va.canceled.rows, va.duplicates], [0, 0, 0]);
+t('exemplo vendas: mapeamento completo do importador', (b => [b.used, b.skipped, Math.round(b.total * 100) / 100, b.duplicates, b.returns.rows, b.canceled.rows])(C.aggregate(vr, C.columnMap(vg), vg.unitPrice)), [88, 2, 26986.3, 0, 0, 0]);
 t('exemplo vendas: com pedido e SKU, mesmo resultado', (b => [b.used, Math.round(b.total * 100) / 100, b.duplicates])(C.aggregate(vr, vg, vg.unitPrice)), [88, 26986.3, 0]);
 const vn = C.productNames(vr, vm.product);
 t('exemplo vendas: 6 produtos', vn.length, 6);
