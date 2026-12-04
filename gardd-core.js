@@ -127,17 +127,32 @@
     return qty < 0 || val < 0 ? 'devolucao' : 'venda';
   }
 
+  // Chave para deduplicar linhas: pedido + item (SKU ou nome) + data + quantidade + valor.
+  // Sem número de pedido devolve null: duas compras idênticas no mesmo dia podem ser legítimas.
+  // Limitação: duas linhas iguais (mesmo item, quantidade e valor) no mesmo pedido contam uma vez.
+  function dedupKey(r, m) {
+    var order = m.order >= 0 ? (r[m.order] || '').trim() : '';
+    if (!order) return null;
+    var item = (m.sku >= 0 && (r[m.sku] || '').trim()) || (r[m.product] || '').trim();
+    var dt = parseDate(r[m.date]), qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1, val = parseNumber(r[m.value]);
+    if (!item || !dt || isNaN(qty) || isNaN(val)) return null;
+    return [order, norm(item), dt.toISOString().slice(0, 10), qty, val].join('|');
+  }
+
   // m: { date, product, qty, value } e, opcionais, status (situação), sku e order (pedido).
   // Devoluções entram com valor negativo (receita líquida); cancelamentos ficam fora do total.
   function aggregate(rows, m, unitPrice) {
     var byP = dict(), byW = dict(), used = 0, skipped = 0, from = null, to = null;
     var returns = { rows: 0, units: 0, revenue: 0 }, canceled = { rows: 0, revenue: 0 };
+    var seen = dict(), duplicates = 0;
     rows.forEach(function (r) {
       var name = (r[m.product] || '').trim();
       var dt = parseDate(r[m.date]);
       var qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1;
       var val = parseNumber(r[m.value]);
       if (!name || !dt || isNaN(qty) || isNaN(val)) { skipped++; return; }
+      var key = dedupKey(r, m);
+      if (key) { if (seen[key]) { duplicates++; return; } seen[key] = 1; }
       var total = unitPrice ? val * qty : val;
       var kind = classify(m.status >= 0 ? r[m.status] : '', qty, val);
       if (kind === 'cancelamento') { canceled.rows++; canceled.revenue += Math.abs(total); return; }
@@ -147,6 +162,7 @@
       }
       used++;
       var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: dict() });
+      if (m.sku >= 0 && !p.sku) p.sku = (r[m.sku] || '').trim() || undefined;
       p.units += qty; p.revenue += total;
       var w = weekStart(dt), k = byW[w] || (byW[w] = { week: w, units: 0, revenue: 0 });
       k.units += qty; k.revenue += total;
@@ -160,7 +176,7 @@
     var total = products.reduce(function (s, p) { return s + p.revenue; }, 0);
     products.forEach(function (p) { p.share = total ? p.revenue / total : 0; });
     return {
-      products: products, weeks: weeks, total: total, used: used, skipped: skipped, returns: returns, canceled: canceled,
+      products: products, weeks: weeks, total: total, used: used, skipped: skipped, duplicates: duplicates, returns: returns, canceled: canceled,
       from: from && from.toISOString().slice(0, 10), to: to && to.toISOString().slice(0, 10)
     };
   }
@@ -401,7 +417,7 @@
 
   var api = {
     decode: decode, detectDelimiter: detectDelimiter, parseCSV: parseCSV, parseNumber: parseNumber,
-    parseDate: parseDate, weekStart: weekStart, classify: classify, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
+    parseDate: parseDate, weekStart: weekStart, classify: classify, dedupKey: dedupKey, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
     guessPostColumns: guessPostColumns, parsePosts: parsePosts, productNames: productNames,
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,
     recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,

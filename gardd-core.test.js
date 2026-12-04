@@ -104,6 +104,21 @@ t('devolvido pela situação subtrai', [st.products[0].units, st.returns], [1, {
 t('sem situação mapeada nada muda', C.aggregate([['01/11/2026', 'P', '1', '50', 'Cancelado']], { date: 0, product: 1, qty: 2, value: 3 }, false).total, 50);
 t('sem devoluções: contadores zerados', [a.returns, a.canceled], [{ rows: 0, units: 0, revenue: 0 }, { rows: 0, revenue: 0 }]);
 t('coluna de situação sugerida', C.guessColumns(['Data', 'Produto', 'Valor', 'Situação']).status, 3);
+// Deduplicação
+const MD = { order: 0, date: 1, sku: 2, product: 3, qty: 4, value: 5 };
+const linha = (o, d, sku, n, q, v) => [o, d, sku, n, q, v];
+t('chave com pedido e SKU', C.dedupKey(linha('48211', '26/10/2026', 'BOL-003', 'Bolinha', '3', '119,70'), MD), '48211|bol-003|2026-10-26|3|119.7');
+t('chave sem SKU usa o nome', C.dedupKey(linha('1', '26/10/2026', '', 'Bolinha Ç', '1', '10'), MD), '1|bolinha c|2026-10-26|1|10');
+t('sem pedido não há chave', C.dedupKey(linha('', '26/10/2026', 'X', 'Y', '1', '10'), MD), null);
+t('sem coluna de pedido não há chave', C.dedupKey(linha('1', '26/10/2026', 'X', 'Y', '1', '10'), { date: 1, product: 3, qty: 4, value: 5 }), null);
+const dup = [linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'B1', 'B', '1', '10'), linha('2', '01/11/2026', 'A1', 'A', '1', '10')];
+const dd = C.aggregate(dup, MD, false);
+t('linha repetida do mesmo pedido conta uma vez', [dd.used, dd.duplicates, dd.total], [3, 1, 30]);
+t('produto guarda o SKU', dd.products.map(p => [p.name, p.sku]), [['A', 'A1'], ['B', 'B1']]);
+const semPedido = C.aggregate(dup.map(r => ['', ...r.slice(1)]), MD, false);
+t('sem número de pedido, compras idênticas são mantidas', [semPedido.used, semPedido.duplicates, semPedido.total], [4, 0, 40]);
+t('sem mapear pedido, nada é deduplicado', C.aggregate(dup, { date: 1, product: 3, qty: 4, value: 5 }, false).used, 4);
+t('exemplo sem pedido: zero duplicadas', a.duplicates, 0);
 // Nomes perigosos como chave
 const perigo = C.aggregate([['01/11/2026', '__proto__', '1', '10'], ['02/11/2026', 'constructor', '2', '5'], ['03/11/2026', 'toString', '1', '1'],
   ['04/11/2026', 'hasOwnProperty', '1', '1'], ['04/11/2026', '__proto__', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false);
