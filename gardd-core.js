@@ -47,13 +47,20 @@
     return neg ? -n : n;
   }
 
-  // Aceita dd/mm/aaaa (com ou sem hora) e aaaa-mm-dd.
+  // Aceita dd/mm/aaaa (com ou sem hora) e aaaa-mm-dd, só entre ANO_MIN e ANO_MAX.
+  // Datas inexistentes (31/02, mês 13) viram null, sem "virar" para o mês seguinte.
+  var ANO_MIN = 2000, ANO_MAX = 2100;
+  function makeDate(y, mo, d) {
+    if (y < ANO_MIN || y > ANO_MAX || mo < 1 || mo > 12 || d < 1) return null;
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? dt : null;
+  }
   function parseDate(s) {
     s = String(s || '').trim();
-    var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
-    if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
-    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?!\d)/);
+    if (m) return makeDate(+m[3], +m[2], +m[1]);
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?!\d)/);
+    return m ? makeDate(+m[1], +m[2], +m[3]) : null;
   }
 
   function weekStart(d) {
@@ -325,6 +332,8 @@
   }
 
   // ---- Série semanal ----
+  // Teto de semanas: cobre todo o intervalo ANO_MIN..ANO_MAX e impede laço sem fim.
+  var MAX_SEMANAS = 5300;
   // vendas: resultado de aggregate(). posts: [{ date: 'aaaa-mm-dd', product, generic }].
   // Devolve [{ week, posts, revenue }] do produto, semana a semana (começando na segunda),
   // cobrindo todo o período das vendas e dos posts, inclusive semanas sem nada.
@@ -341,7 +350,8 @@
     if (!min) return [];
     var prod = ((vendas && vendas.products) || []).filter(function (p) { return p.name === produto; })[0];
     var byWeek = (prod && prod.byWeek) || {}, out = [], d = parseDate(min);
-    for (var w = min; w <= max; d.setUTCDate(d.getUTCDate() + 7), w = d.toISOString().slice(0, 10))
+    if (!d) return [];
+    for (var w = min; w <= max && out.length < MAX_SEMANAS; d.setUTCDate(d.getUTCDate() + 7), w = d.toISOString().slice(0, 10))
       out.push({ week: w, posts: count[w] || 0, revenue: byWeek[w] || 0 });
     return out;
   }
@@ -351,7 +361,8 @@
     parseDate: parseDate, weekStart: weekStart, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
     guessPostColumns: guessPostColumns, parsePosts: parsePosts, productNames: productNames,
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,
-    recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal
+    recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,
+    ANO_MIN: ANO_MIN, ANO_MAX: ANO_MAX, MAX_SEMANAS: MAX_SEMANAS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GarddCore = api;

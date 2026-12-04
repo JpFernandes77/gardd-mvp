@@ -27,6 +27,24 @@ t('número nulo', Number.isNaN(C.parseNumber(null)), true);
 t('data com hora', C.parseDate('05/11/2026 14:30').toISOString().slice(0, 10), '2026-11-05');
 t('data ISO', C.parseDate('2026-11-05').toISOString().slice(0, 10), '2026-11-05');
 t('data inválida', C.parseDate('xx'), null);
+// Datas
+const iso = d => d && d.toISOString().slice(0, 10);
+t('31/02 não existe', C.parseDate('31/02/2026'), null);
+t('mês 13 não existe', C.parseDate('13/13/2026'), null);
+t('dia 0 não existe', C.parseDate('00/01/2026'), null);
+t('29/02 em ano bissexto', iso(C.parseDate('29/02/2028')), '2028-02-29');
+t('29/02 fora de ano bissexto', C.parseDate('29/02/2026'), null);
+t('ISO inexistente', C.parseDate('2026-02-30'), null);
+t('ISO mês 00', C.parseDate('2026-00-10'), null);
+t('ano mínimo', iso(C.parseDate('01/01/2000')), '2000-01-01');
+t('ano máximo', iso(C.parseDate('31/12/2100')), '2100-12-31');
+t('antes de 2000', C.parseDate('31/12/1999'), null);
+t('depois de 2100', C.parseDate('01/01/2101'), null);
+t('ano 1000', C.parseDate('01/01/1000'), null);
+t('ano 9999 ISO', C.parseDate('9999-12-31'), null);
+t('ano com 5 dígitos', C.parseDate('01/01/20261'), null);
+t('ISO com hora', iso(C.parseDate('2026-11-05T14:30:00')), '2026-11-05');
+t('data vazia', C.parseDate(''), null);
 t('semana começa na segunda (domingo)', C.weekStart(C.parseDate('08/11/2026')), '2026-11-02');
 t('semana começa na segunda (segunda)', C.weekStart(C.parseDate('09/11/2026')), '2026-11-09');
 t('separador ;', C.detectDelimiter('a;b;c'), ';');
@@ -121,6 +139,11 @@ t('semanal: preenche semanas vazias', C.serieSemanal(null, [{ date: '2026-11-02'
 t('semanal: ignora genéricos e sem produto', C.serieSemanal(null, [{ date: '2026-11-02', product: 'X', generic: true }, { date: '2026-11-03', product: null }, { date: 'xx', product: 'X' }], 'X'),
   [{ week: '2026-11-02', posts: 0, revenue: 0 }]);
 t('semanal: produto sem vendas', C.serieSemanal(a, ps, 'Produto Z').map(w => w.revenue), [0, 0, 0]);
+t('semanal: intervalo máximo tem teto', C.serieSemanal(null, [{ date: '2000-01-03', product: 'X' }, { date: '2100-12-31', product: 'X' }], 'X').length <= C.MAX_SEMANAS, true);
+t('semanal: intervalo máximo cobre o fim', C.serieSemanal(null, [{ date: '2000-01-03', product: 'X' }, { date: '2100-12-31', product: 'X' }], 'X').slice(-1)[0], { week: '2100-12-27', posts: 1, revenue: 0 });
+t('semanal: datas fora da faixa são ignoradas', C.serieSemanal(null, [{ date: '1000-01-01', product: 'X' }, { date: '9999-12-31', product: 'X' }, { date: '2026-11-02', product: 'X' }], 'X'), [{ week: '2026-11-02', posts: 1, revenue: 0 }]);
+t('semanal: semana inválida nas vendas', C.serieSemanal({ weeks: [{ week: 'xx' }], products: [] }, [], 'X'), []);
+t('agregação ignora datas inexistentes', C.aggregate([['31/02/2026', 'P', '1', '10'], ['01/01/1500', 'P', '1', '10'], ['01/03/2026', 'P', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false).skipped, 2);
 t('semanal: sem dados', C.serieSemanal(null, [], 'X'), []);
 
 console.log(ok + ' ok, ' + bad + ' falhas');
