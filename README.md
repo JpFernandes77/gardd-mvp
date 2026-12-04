@@ -69,7 +69,7 @@ Protótipo funcional, desenvolvido para o Hack Brasil 2026 (4 a 30 de novembro).
 - [x] Painel de cruzamento e gráfico semanal por produto
 - [x] Recomendações por produto (regar, manter, podar)
 - [x] Relatório para impressão ou PDF
-- [x] 71 testes automáticos, executados a cada commit
+- [x] 194 testes automáticos, executados a cada commit
 - [ ] Marcação de posts por IA
 - [ ] Link rastreável por post
 - [ ] Conexão automática com o ERP
@@ -82,6 +82,12 @@ Protótipo funcional, desenvolvido para o Hack Brasil 2026 (4 a 30 de novembro).
 - Não considera margem, estoque nem o tempo entre o post e a compra.
 - A importação é por arquivos (CSV). Ainda não há conexão automática com o ERP nem com Instagram ou TikTok.
 - Foi testado com dados fictícios e ainda não foi validado com lojistas reais.
+- Regras da importação de vendas:
+  - Números como `1.234` são lidos como milhar (mil duzentos e trinta e quatro). Formatos ambíguos, como `1,234,567`, são ignorados em vez de virar um valor errado.
+  - Datas precisam existir (31/02 é ignorada) e estar entre 2000 e 2100.
+  - Valor ou quantidade negativa é tratado como devolução e descontado da receita. Se houver coluna de situação, pedidos cancelados ficam fora do total e devolvidos são descontados.
+  - Linhas repetidas só são removidas quando há número de pedido: mesmo pedido, item (SKU ou nome), data, quantidade e valor. Sem número de pedido, compras idênticas são mantidas, porque podem ser legítimas. Duas linhas realmente iguais dentro do mesmo pedido contam uma vez. Reimportar o mesmo arquivo em outra sessão não é detectado, já que nada é salvo.
+  - Limites: arquivos de até 10 MB, até 100.000 linhas de vendas e até 5.000 posts.
 
 ## Próximos passos (fora desta entrega)
 

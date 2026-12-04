@@ -5,11 +5,22 @@
     return t.indexOf('\uFFFD') >= 0 ? new TextDecoder('windows-1252').decode(buf) : t;
   }
 
+  // Lê até 20 linhas (respeitando aspas) com cada separador e escolhe o que dá às linhas
+  // de dados o mesmo número de colunas (o cabeçalho não conta, pois pode ter colunas finais
+  // que os dados omitem). Empate: mais colunas, depois ; , tab.
   function detectDelimiter(text) {
-    var line = text.split(/\r?\n/)[0] || '', best = ';', max = -1;
+    var LIM = 65536, sample = String(text || '').slice(0, LIM), best = ';', score = 0;
     [';', ',', '\t'].forEach(function (d) {
-      var n = line.split(d).length - 1;
-      if (n > max) { max = n; best = d; }
+      var rows = parseCSV(sample, d);
+      if (text.length > LIM && rows.length > 1) rows.pop();
+      rows = rows.slice(0, 20);
+      if (rows.length > 1) rows = rows.slice(1);
+      var freq = {}, n = 0;
+      rows.forEach(function (r) { freq[r.length] = (freq[r.length] || 0) + 1; });
+      Object.keys(freq).forEach(function (c) { if (freq[c] > (freq[n] || 0) || (freq[c] === freq[n] && +c > n)) n = +c; });
+      if (n < 2) return;
+      var sc = freq[n] / rows.length * 1000 + Math.min(n, 999);
+      if (sc > score) { score = sc; best = d; }
     });
     return best;
   }
@@ -32,22 +43,35 @@
     return rows;
   }
 
-  // Aceita "1.234,56", "R$ 89,90" e "12.50".
+  // Formato brasileiro: "1.234,56", "R$ 89,90", "1.234" (milhar) e "-5,00".
+  // Também aceita "12.50" e "1,234.56". Formatos ambíguos ou inválidos viram NaN,
+  // em vez de um número errado. Limitação: "100.000" é lido como cem mil.
   function parseNumber(s) {
     if (s == null) return NaN;
-    s = String(s).replace(/[R$\s]/g, '');
-    if (s === '') return NaN;
-    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-    return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+    s = String(s).replace(/[R$\s\u00a0]/g, '');
+    var neg = s.charAt(0) === '-';
+    if (neg) s = s.slice(1);
+    if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s) || /^\d+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(s)) s = s.replace(/,/g, '');
+    if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+    var n = parseFloat(s);
+    return neg ? -n : n;
   }
 
-  // Aceita dd/mm/aaaa (com ou sem hora) e aaaa-mm-dd.
+  // Aceita dd/mm/aaaa (com ou sem hora) e aaaa-mm-dd, só entre ANO_MIN e ANO_MAX.
+  // Datas inexistentes (31/02, mês 13) viram null, sem "virar" para o mês seguinte.
+  var ANO_MIN = 2000, ANO_MAX = 2100;
+  function makeDate(y, mo, d) {
+    if (y < ANO_MIN || y > ANO_MAX || mo < 1 || mo > 12 || d < 1) return null;
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    return dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d ? dt : null;
+  }
   function parseDate(s) {
     s = String(s || '').trim();
-    var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/);
-    if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
-    m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    var m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})(?!\d)/);
+    if (m) return makeDate(+m[3], +m[2], +m[1]);
+    m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?!\d)/);
+    return m ? makeDate(+m[1], +m[2], +m[3]) : null;
   }
 
   function weekStart(d) {
@@ -56,36 +80,99 @@
     return x.toISOString().slice(0, 10);
   }
 
+  // Mapas sem protótipo: nomes vindos do CSV como __proto__ ou constructor viram chaves comuns.
+  function dict() { return Object.create(null); }
+
   function norm(h) { return String(h).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
-  function guessColumns(headers) {
-    var H = headers.map(norm);
-    function find(keys) {
-      for (var k = 0; k < keys.length; k++)
-        for (var i = 0; i < H.length; i++) if (H[i].indexOf(keys[k]) >= 0) return i;
+  // Procura a coluna de cada campo, chave por chave (em ordem de preferência): cabeçalho
+  // idêntico à chave, depois que a contém sem palavras a evitar (ex.: "Nome do cliente" para
+  // produto). Por fim, qualquer um que contenha uma chave (exceto em campos estritos).
+  // Colunas já usadas ficam de fora.
+  function finder(headers) {
+    var H = headers.map(function (h) { return norm(h).replace(/[^a-z0-9]+/g, ' ').trim(); }), taken = [];
+    return function (keys, avoid, strict) {
+      avoid = avoid || [];
+      function free(i) { return taken.indexOf(i) < 0; }
+      function bad(i) { return avoid.some(function (a) { return H[i].indexOf(a) >= 0; }); }
+      function first(test) {
+        for (var i = 0; i < H.length; i++) if (free(i) && test(i)) { taken.push(i); return i; }
+        return -1;
+      }
+      var k, i;
+      for (k = 0; k < keys.length; k++) {
+        if ((i = first(function (j) { return H[j] === keys[k]; })) >= 0) return i;
+        if ((i = first(function (j) { return H[j].indexOf(keys[k]) >= 0 && !bad(j); })) >= 0) return i;
+      }
+      if (strict) return -1;
+      for (k = 0; k < keys.length; k++)
+        if ((i = first(function (j) { return H[j].indexOf(keys[k]) >= 0; })) >= 0) return i;
       return -1;
-    }
-    var value = find(['valor total', 'total', 'valor', 'preco', 'price']);
-    return {
-      date: find(['data', 'date', 'emissao']),
-      product: find(['descricao', 'produto', 'item', 'nome', 'sku']),
-      qty: find(['quant', 'qtd', 'qtde']),
-      value: value,
-      unitPrice: value >= 0 && /unit/.test(H[value])
     };
   }
 
+  // Devolve o índice de cada coluna (-1 se não achar). sku, order e status são opcionais.
+  function guessColumns(headers) {
+    var find = finder(headers), H = headers.map(norm);
+    var date = find(['data', 'date', 'emissao'], ['entrega', 'previs', 'vencimento', 'nascimento']);
+    var product = find(['descricao', 'produto', 'item', 'nome', 'sku'], ['cliente', 'comprador', 'vendedor', 'transportad', 'contato', 'loja', 'frete']);
+    var qty = find(['quant', 'qtd', 'qtde']);
+    var value = find(['valor total', 'total', 'valor', 'preco', 'price'], ['frete', 'desconto', 'imposto', 'taxa', 'comiss', 'itens', 'quant', 'qtd', 'unidades']);
+    var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'], ['data', 'valor', 'situacao', 'status', 'total'], true);
+    var sku = find(['sku', 'codigo do produto', 'codigo', 'referencia'], ['pedido', 'cliente', 'rastreio', 'nota'], true);
+    return {
+      date: date, product: product, qty: qty, value: value,
+      unitPrice: value >= 0 && /unit/.test(H[value]),
+      status: find(['situacao', 'status'], [], true),
+      sku: sku, order: order
+    };
+  }
+
+  // Tipo da linha: 'cancelamento' e 'devolucao' pela coluna de situação, se mapeada;
+  // sem ela, quantidade ou valor negativo indica devolução/estorno.
+  function classify(status, qty, val) {
+    var s = norm(status || '');
+    if (/cancel/.test(s)) return 'cancelamento';
+    if (/devol|estorn|reembols|chargeback/.test(s)) return 'devolucao';
+    return qty < 0 || val < 0 ? 'devolucao' : 'venda';
+  }
+
+  // Chave para deduplicar linhas: pedido + item (SKU ou nome) + data + quantidade + valor.
+  // Sem número de pedido devolve null: duas compras idênticas no mesmo dia podem ser legítimas.
+  // Limitação: duas linhas iguais (mesmo item, quantidade e valor) no mesmo pedido contam uma vez.
+  function dedupKey(r, m) {
+    var order = m.order >= 0 ? (r[m.order] || '').trim() : '';
+    if (!order) return null;
+    var item = (m.sku >= 0 && (r[m.sku] || '').trim()) || (r[m.product] || '').trim();
+    var dt = parseDate(r[m.date]), qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1, val = parseNumber(r[m.value]);
+    if (!item || !dt || isNaN(qty) || isNaN(val)) return null;
+    return [order, norm(item), dt.toISOString().slice(0, 10), qty, val].join('|');
+  }
+
+  // m: { date, product, qty, value } e, opcionais, status (situação), sku e order (pedido).
+  // Devoluções entram com valor negativo (receita líquida); cancelamentos ficam fora do total.
   function aggregate(rows, m, unitPrice) {
-    var byP = {}, byW = {}, used = 0, skipped = 0, from = null, to = null;
+    var byP = dict(), byW = dict(), used = 0, skipped = 0, from = null, to = null;
+    var returns = { rows: 0, units: 0, revenue: 0 }, canceled = { rows: 0, revenue: 0 };
+    var seen = dict(), duplicates = 0;
     rows.forEach(function (r) {
       var name = (r[m.product] || '').trim();
       var dt = parseDate(r[m.date]);
       var qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1;
       var val = parseNumber(r[m.value]);
       if (!name || !dt || isNaN(qty) || isNaN(val)) { skipped++; return; }
+      var key = dedupKey(r, m);
+      if (key) { if (seen[key]) { duplicates++; return; } seen[key] = 1; }
       var total = unitPrice ? val * qty : val;
+      var kind = classify(m.status >= 0 ? r[m.status] : '', qty, val);
+      if (kind === 'cancelamento') { canceled.rows++; canceled.revenue += Math.abs(total); return; }
+      if (kind === 'devolucao') {
+        qty = -Math.abs(qty); total = -Math.abs(total);
+        returns.rows++; returns.units -= qty; returns.revenue -= total;
+      }
       used++;
-      var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: {} });
+      var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: dict() });
+      if (m.sku >= 0 && !p.sku) p.sku = (r[m.sku] || '').trim() || undefined;
       p.units += qty; p.revenue += total;
       var w = weekStart(dt), k = byW[w] || (byW[w] = { week: w, units: 0, revenue: 0 });
       k.units += qty; k.revenue += total;
@@ -99,9 +186,22 @@
     var total = products.reduce(function (s, p) { return s + p.revenue; }, 0);
     products.forEach(function (p) { p.share = total ? p.revenue / total : 0; });
     return {
-      products: products, weeks: weeks, total: total, used: used, skipped: skipped,
+      products: products, weeks: weeks, total: total, used: used, skipped: skipped, duplicates: duplicates, returns: returns, canceled: canceled,
       from: from && from.toISOString().slice(0, 10), to: to && to.toISOString().slice(0, 10)
     };
+  }
+
+  // ---- Limites ----
+  // Protegem a aba de travar: ~100 mil linhas de pedido cabem em 10 MB.
+  var LIMITES = { bytes: 10 * 1024 * 1024, linhas: 100000, posts: 5000 };
+  function milhar(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function mb(n) { return (Math.ceil(n / 104857.6) / 10).toFixed(1).replace('.', ',') + ' MB'; }
+  // Devolve a mensagem de erro, ou null se estiver dentro do limite.
+  function erroTamanho(bytes) {
+    return bytes > LIMITES.bytes ? 'O arquivo tem ' + mb(bytes) + ' e o limite é ' + mb(LIMITES.bytes) + '. Exporte um período menor.' : null;
+  }
+  function erroLinhas(n, max, nome) {
+    return n > max ? 'O arquivo tem ' + milhar(n) + ' ' + nome + ' e o limite é ' + milhar(max) + '. Exporte um período menor.' : null;
   }
 
   // Dados fictícios para demonstração.
@@ -116,12 +216,7 @@
   // ---- Posts ----
 
   function guessPostColumns(headers) {
-    var H = headers.map(norm);
-    function find(keys) {
-      for (var k = 0; k < keys.length; k++)
-        for (var i = 0; i < H.length; i++) if (H[i].indexOf(keys[k]) >= 0) return i;
-      return -1;
-    }
+    var find = finder(headers);
     return {
       date: find(['data', 'date', 'dia', 'publica']),
       platform: find(['plataforma', 'rede', 'platform', 'canal']),
@@ -154,7 +249,7 @@
   }
 
   function productNames(rows, col) {
-    var seen = {}, out = [];
+    var seen = dict(), out = [];
     rows.forEach(function (r) {
       var n = (r[col] || '').trim();
       if (n && !seen[n]) { seen[n] = 1; out.push(n); }
@@ -162,7 +257,7 @@
     return out.sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
   }
 
-  var STOP = {};
+  var STOP = dict();
   ('a o as os e de da do das dos em no na nos nas um uma uns umas para pra pro por com sem que ' +
    'se ao aos ou the and of').split(' ').forEach(function (w) { STOP[w] = 1; });
 
@@ -209,7 +304,7 @@
       return { product: full[0].name, confidence: full.length === 1 ? 'alta' : 'media' };
     }
 
-    var df = {};
+    var df = dict();
     info.forEach(function (p) {
       p.sig = p.content.filter(function (w, i, a) { return a.indexOf(w) === i && (w.length > 1 || /\d/.test(w)); });
       p.sig.forEach(function (w) { df[w] = (df[w] || 0) + 1; });
@@ -271,7 +366,7 @@
   // produtos: [{ name, revenue }] (como em aggregate().products).
   // posts: [{ product }]; product nulo ou generic: true é ignorado.
   function recomendar(produtos, posts) {
-    var by = {}, order = [];
+    var by = dict(), order = [];
     function get(name) {
       if (!by[name]) { by[name] = { name: name, posts: 0, revenue: 0 }; order.push(name); }
       return by[name];
@@ -319,11 +414,13 @@
   }
 
   // ---- Série semanal ----
+  // Teto de semanas: cobre todo o intervalo ANO_MIN..ANO_MAX e impede laço sem fim.
+  var MAX_SEMANAS = 5300;
   // vendas: resultado de aggregate(). posts: [{ date: 'aaaa-mm-dd', product, generic }].
   // Devolve [{ week, posts, revenue }] do produto, semana a semana (começando na segunda),
   // cobrindo todo o período das vendas e dos posts, inclusive semanas sem nada.
   function serieSemanal(vendas, posts, produto) {
-    var weeks = {}, count = {}, min = null, max = null;
+    var weeks = dict(), count = dict(), min = null, max = null;
     function add(w) { weeks[w] = 1; if (!min || w < min) min = w; if (!max || w > max) max = w; }
     ((vendas && vendas.weeks) || []).forEach(function (w) { add(w.week); });
     (posts || []).forEach(function (p) {
@@ -334,18 +431,21 @@
     });
     if (!min) return [];
     var prod = ((vendas && vendas.products) || []).filter(function (p) { return p.name === produto; })[0];
-    var byWeek = (prod && prod.byWeek) || {}, out = [], d = parseDate(min);
-    for (var w = min; w <= max; d.setUTCDate(d.getUTCDate() + 7), w = d.toISOString().slice(0, 10))
+    var byWeek = (prod && prod.byWeek) || dict(), out = [], d = parseDate(min);
+    if (!d) return [];
+    for (var w = min; w <= max && out.length < MAX_SEMANAS; d.setUTCDate(d.getUTCDate() + 7), w = d.toISOString().slice(0, 10))
       out.push({ week: w, posts: count[w] || 0, revenue: byWeek[w] || 0 });
     return out;
   }
 
   var api = {
     decode: decode, detectDelimiter: detectDelimiter, parseCSV: parseCSV, parseNumber: parseNumber,
-    parseDate: parseDate, weekStart: weekStart, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
+    parseDate: parseDate, weekStart: weekStart, classify: classify, dedupKey: dedupKey, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
     guessPostColumns: guessPostColumns, parsePosts: parsePosts, productNames: productNames,
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,
-    recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal
+    recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,
+    ANO_MIN: ANO_MIN, ANO_MAX: ANO_MAX, MAX_SEMANAS: MAX_SEMANAS,
+    LIMITES: LIMITES, erroTamanho: erroTamanho, erroLinhas: erroLinhas
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GarddCore = api;

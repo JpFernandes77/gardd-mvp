@@ -338,6 +338,8 @@ h1 .w{display:inline-block}
     $('out').hidden = true; result = null;
     var rows = C.parseCSV(text, C.detectDelimiter(text));
     if (rows.length < 2 || rows[0].length < 2) { $('map').hidden = true; say('Não consegui separar as colunas. Confira se o arquivo é um CSV com cabeçalho.', true); renderReport(); return; }
+    var tooMany = C.erroLinhas(rows.length - 1, C.LIMITES.linhas, 'linhas');
+    if (tooMany) { $('map').hidden = true; data = null; say(tooMany, true); renderReport(); return; }
     var headers = rows.shift(), g = C.guessColumns(headers);
     data = { headers: headers, rows: rows };
     [['c-date', 'date'], ['c-product', 'product'], ['c-qty', 'qty'], ['c-value', 'value']].forEach(function (p) {
@@ -384,7 +386,9 @@ h1 .w{display:inline-block}
   function sayPosts(t, err) { $('p-msg').textContent = t; $('p-msg').className = err ? 'err' : ''; }
 
   function loadPosts(text) {
-    var r = C.parsePosts(text);
+    var tooBig = C.erroTamanho(text.length), r = tooBig ? { posts: [] } : C.parsePosts(text);
+    var tooMany = tooBig || C.erroLinhas(r.posts.length, C.LIMITES.posts, 'posts');
+    if (tooMany) { posts = []; renderPosts(); sayPosts(tooMany, true); return; }
     posts = r.posts.map(function (p) { return Object.assign(p, { manual: false }); });
     if (!posts.length) { renderPosts(); sayPosts('Não encontrei posts. Use o formato Data;Plataforma;Link;Legenda, com datas dd/mm/aaaa.', true); return; }
     refreshProducts();
@@ -634,6 +638,13 @@ h1 .w{display:inline-block}
       set('err', 'Arquivo não lido. Arraste outro CSV aqui ou escolha o arquivo.');
       return;
     }
+    var tooBig = C.erroTamanho(f.size);
+    if (tooBig) {
+      input.value = '';
+      sayFn(tooBig, true);
+      set('err', 'Arquivo não lido. Arraste outro CSV aqui ou escolha o arquivo.');
+      return;
+    }
     f.arrayBuffer().then(function (b) {
       var ok = done(C.decode(b));
       if (ok) set('ok', 'Arquivo lido: ' + f.name);
@@ -682,6 +693,9 @@ h1 .w{display:inline-block}
     result = C.aggregate(data.rows, m, $('c-kind').value === 'unit');
     if (!result.used) { $('out').hidden = true; say('Nenhuma linha válida. Confira se escolheu as colunas certas de data, produto e valor.', true); renderReport(); return; }
     $('sum').textContent = result.used + ' linhas importadas' + (result.skipped ? ', ' + result.skipped + ' ignoradas (dados incompletos)' : '') +
+      (result.returns.rows ? ', ' + result.returns.rows + ' devoluções descontadas (' + brl(result.returns.revenue) + ')' : '') +
+      (result.canceled.rows ? ', ' + result.canceled.rows + ' cancelamentos fora do total' : '') +
+      (result.duplicates ? ', ' + result.duplicates + ' repetidas ignoradas' : '') +
       ' de ' + result.from.split('-').reverse().join('/') + ' a ' + result.to.split('-').reverse().join('/') + '. Total: ' + brl(result.total) + '.';
     table($('t-prod'), ['Produto', 'Unidades', 'Receita', '% da receita'], result.products.map(function (p) {
       return [p.name, num(p.units), brl(p.revenue), { text: (p.share * 100).toFixed(1).replace('.', ',') + '%', bar: p.share }];

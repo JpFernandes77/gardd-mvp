@@ -10,17 +10,80 @@ t('número com milhar e vírgula', C.parseNumber('R$ 1.234,56'), 1234.56);
 t('número com vírgula', C.parseNumber('89,90'), 89.9);
 t('número com ponto', C.parseNumber('12.50'), 12.5);
 t('número inválido', Number.isNaN(C.parseNumber('abc')), true);
+// Números no formato brasileiro
+t('milhar sem decimais', C.parseNumber('1.234'), 1234);
+t('milhões sem decimais', C.parseNumber('1.234.567'), 1234567);
+t('milhões com decimais', C.parseNumber('1.234.567,89'), 1234567.89);
+t('vírgula com 3 casas', C.parseNumber('1,234'), 1.234);
+t('zero com ponto é decimal', C.parseNumber('0.500'), 0.5);
+t('formato americano completo', C.parseNumber('1,234.56'), 1234.56);
+t('negativo', C.parseNumber('-5,00'), -5);
+t('negativo com R$', C.parseNumber('R$ -1.234,50'), -1234.5);
+t('espaço não separável', C.parseNumber('R$\u00a089,90'), 89.9);
+t('inteiro', C.parseNumber('42'), 42);
+['1.23.4', '1,234,567', '12,34,5', ',5', '5,', '.5', '1.2,3', '1e3', '--5', 'R$', '', ' ', '12a', '1.234,5.6', 'NaN', 'Infinity']
+  .forEach(v => t('número inválido: ' + JSON.stringify(v), Number.isNaN(C.parseNumber(v)), true));
+t('número nulo', Number.isNaN(C.parseNumber(null)), true);
 t('data com hora', C.parseDate('05/11/2026 14:30').toISOString().slice(0, 10), '2026-11-05');
 t('data ISO', C.parseDate('2026-11-05').toISOString().slice(0, 10), '2026-11-05');
 t('data inválida', C.parseDate('xx'), null);
+// Datas
+const iso = d => d && d.toISOString().slice(0, 10);
+t('31/02 não existe', C.parseDate('31/02/2026'), null);
+t('mês 13 não existe', C.parseDate('13/13/2026'), null);
+t('dia 0 não existe', C.parseDate('00/01/2026'), null);
+t('29/02 em ano bissexto', iso(C.parseDate('29/02/2028')), '2028-02-29');
+t('29/02 fora de ano bissexto', C.parseDate('29/02/2026'), null);
+t('ISO inexistente', C.parseDate('2026-02-30'), null);
+t('ISO mês 00', C.parseDate('2026-00-10'), null);
+t('ano mínimo', iso(C.parseDate('01/01/2000')), '2000-01-01');
+t('ano máximo', iso(C.parseDate('31/12/2100')), '2100-12-31');
+t('antes de 2000', C.parseDate('31/12/1999'), null);
+t('depois de 2100', C.parseDate('01/01/2101'), null);
+t('ano 1000', C.parseDate('01/01/1000'), null);
+t('ano 9999 ISO', C.parseDate('9999-12-31'), null);
+t('ano com 5 dígitos', C.parseDate('01/01/20261'), null);
+t('ISO com hora', iso(C.parseDate('2026-11-05T14:30:00')), '2026-11-05');
+t('data vazia', C.parseDate(''), null);
 t('semana começa na segunda (domingo)', C.weekStart(C.parseDate('08/11/2026')), '2026-11-02');
 t('semana começa na segunda (segunda)', C.weekStart(C.parseDate('09/11/2026')), '2026-11-09');
 t('separador ;', C.detectDelimiter('a;b;c'), ';');
 t('separador ,', C.detectDelimiter('a,b,c'), ',');
+// Separadores
+t('separador tab', C.detectDelimiter('a\tb\tc\n1\t2\t3'), '\t');
+t('vírgula decimal não engana o ;', C.detectDelimiter('Data;Produto;Valor\n01/11/2026;Camiseta, azul;1,50\n02/11/2026;Boné;2,00'), ';');
+t('; dentro de aspas não engana a ,', C.detectDelimiter('Data,Produto,Valor\n01/11/2026,"Kit; 2 peças",10.5\n02/11/2026,"Bola; azul",3'), ',');
+t('cabeçalho com aspas e vírgula', C.detectDelimiter('"Valor, total";Data;Produto\n10;01/11/2026;A'), ';');
+t('maioria das linhas consistente', C.detectDelimiter('Data,Legenda\n01/11/2026,Oi; tudo bem\n02/11/2026,Olá'), ',');
+t('cabeçalho com vírgula e coluna final omitida', C.detectDelimiter('Data;Produto;Valor (R$, total);Obs\n01/11/2026;Bola;10,50\n02/11/2026;Rede;20,00'), ';');
+t('cabeçalho sozinho', C.detectDelimiter('Data,Produto,Valor'), ',');
+t('texto sem separador usa ;', C.detectDelimiter('só uma coluna'), ';');
+t('texto vazio usa ;', C.detectDelimiter(''), ';');
+t('BOM no início', C.detectDelimiter('\uFEFFa,b\n1,2'), ',');
 t('aspas e quebra de linha', C.parseCSV('a;b\n"x;y";"z ""q"""\r\n1;2', ';'), [['a', 'b'], ['x;y', 'z "q"'], ['1', '2']]);
 t('Windows-1252', C.decode(Buffer.from('Descrição;Qtd\nCamiseta Pé;1\n', 'latin1')).split('\n')[1], 'Camiseta Pé;1');
 const rows = C.parseCSV(C.SAMPLE, C.detectDelimiter(C.SAMPLE)), m = C.guessColumns(rows.shift());
 t('colunas sugeridas', [m.date, m.product, m.qty, m.value, m.unitPrice], [0, 1, 2, 3, true]);
+// Cabeçalhos
+const G = h => { const g = C.guessColumns(h); return [g.date, g.product, g.qty, g.value]; };
+t('data exata vence data de entrega', C.guessColumns(['Data de entrega', 'Data', 'Produto', 'Valor']).date, 1);
+t('produto exato vence descrição do frete', C.guessColumns(['Descrição do frete', 'Produto', 'Valor']).product, 1);
+t('nome do cliente não é produto', C.guessColumns(['Data', 'Nome do cliente', 'Item', 'Valor']).product, 2);
+t('valor do frete não é valor', C.guessColumns(['Data', 'Produto', 'Valor do frete', 'Valor']).value, 3);
+t('valor total vence valor unitário', C.guessColumns(['Data', 'Produto', 'Valor unitário', 'Valor total']).value, 3);
+t('sem alternativa, ainda sugere', C.guessColumns(['Data de entrega', 'Nome do cliente', 'Valor']).date, 0);
+t('mesma coluna não serve a dois campos', new Set(G(['Data', 'Produto', 'Quantidade', 'Total'])).size, 4);
+t('SKU sozinho vira produto', C.guessColumns(['SKU', 'Data', 'Valor']).product, 0);
+t('cabeçalho com acento e pontuação', G(['Emissão', 'Descrição', 'Qtd.', 'Preço']), [0, 1, 2, 3]);
+t('nada reconhecido', G(['x', 'y']), [-1, -1, -1, -1]);
+const gb = C.guessColumns(['Número do pedido', 'Data', 'Código (SKU)', 'Descrição', 'Quantidade', 'Valor unitário', 'Valor total']);
+t('exportação do Bling', [gb.order, gb.date, gb.sku, gb.product, gb.qty, gb.value, gb.unitPrice], [0, 1, 2, 3, 4, 6, false]);
+t('data do pedido não é número do pedido', C.guessColumns(['Data do pedido', 'Produto', 'Valor']).order, -1);
+t('valor total do item vence valor', C.guessColumns(['Data', 'Produto', 'Quantidade', 'Valor', 'Valor total do item']).value, 4);
+t('descrição do produto vence SKU', [C.guessColumns(['Data', 'SKU', 'Descrição do produto', 'Valor']).product, C.guessColumns(['Data', 'SKU', 'Descrição do produto', 'Valor']).sku], [2, 1]);
+t('total de itens não é valor', C.guessColumns(['Data', 'Produto', 'Valor', 'Total de itens']).value, 2);
+t('total de itens fica para correção manual da quantidade', C.guessColumns(['Data', 'Produto', 'Valor', 'Total de itens']).qty, -1);
+t('posts: legenda exata', C.guessPostColumns(['Data', 'Texto alternativo', 'Legenda']).caption, 2);
 const a = C.aggregate(rows, m, m.unitPrice);
 t('linhas usadas', [a.used, a.skipped], [14, 0]);
 t('produto campeão', a.products[0].name, 'Produto C');
@@ -30,6 +93,60 @@ t('participações somam 1', Math.round(a.products.reduce((s, p) => s + p.share,
 t('período', [a.from, a.to], ['2026-11-02', '2026-11-19']);
 const b = C.aggregate([['', 'x', '1', '10'], ['01/11/2026', 'P', '1', '1,5']], { date: 0, product: 1, qty: 2, value: 3 }, false);
 t('ignora linhas incompletas', [b.used, b.skipped], [1, 1]);
+// Devoluções e cancelamentos
+const M5 = { date: 0, product: 1, qty: 2, value: 3, status: 4 };
+t('classifica venda', C.classify('', 1, 10), 'venda');
+t('classifica negativo como devolução', [C.classify('', -1, 10), C.classify('', 1, -10)], ['devolucao', 'devolucao']);
+t('classifica pela situação', [C.classify('Cancelado', 1, 10), C.classify('Devolvido', 1, 10), C.classify('Estornado', 1, 10), C.classify('Atendido', 1, 10)],
+  ['cancelamento', 'devolucao', 'devolucao', 'venda']);
+const dv = C.aggregate([['01/11/2026', 'P', '2', '100'], ['02/11/2026', 'P', '-1', '-50']], { date: 0, product: 1, qty: 2, value: 3 }, false);
+t('devolução negativa entra líquida (como antes)', [dv.used, dv.total, dv.products[0].units], [2, 50, 1]);
+t('devolução é contada', dv.returns, { rows: 1, units: 1, revenue: 50 });
+const dvu = C.aggregate([['01/11/2026', 'P', '2', '50'], ['02/11/2026', 'P', '-1', '-50']], { date: 0, product: 1, qty: 2, value: 3 }, true);
+t('devolução com preço unitário não vira receita positiva', [dvu.total, dvu.products[0].units, dvu.returns.revenue], [50, 1, 50]);
+const st = C.aggregate([['01/11/2026', 'P', '2', '100', 'Atendido'], ['02/11/2026', 'P', '1', '50', 'Cancelado'], ['03/11/2026', 'P', '1', '30', 'Devolvido']], M5, false);
+t('cancelado fica fora do total', [st.used, st.total, st.canceled], [2, 70, { rows: 1, revenue: 50 }]);
+t('devolvido pela situação subtrai', [st.products[0].units, st.returns], [1, { rows: 1, units: 1, revenue: 30 }]);
+t('sem situação mapeada nada muda', C.aggregate([['01/11/2026', 'P', '1', '50', 'Cancelado']], { date: 0, product: 1, qty: 2, value: 3 }, false).total, 50);
+t('sem devoluções: contadores zerados', [a.returns, a.canceled], [{ rows: 0, units: 0, revenue: 0 }, { rows: 0, revenue: 0 }]);
+t('coluna de situação sugerida', C.guessColumns(['Data', 'Produto', 'Valor', 'Situação']).status, 3);
+// Deduplicação
+const MD = { order: 0, date: 1, sku: 2, product: 3, qty: 4, value: 5 };
+const linha = (o, d, sku, n, q, v) => [o, d, sku, n, q, v];
+t('chave com pedido e SKU', C.dedupKey(linha('48211', '26/10/2026', 'BOL-003', 'Bolinha', '3', '119,70'), MD), '48211|bol-003|2026-10-26|3|119.7');
+t('chave sem SKU usa o nome', C.dedupKey(linha('1', '26/10/2026', '', 'Bolinha Ç', '1', '10'), MD), '1|bolinha c|2026-10-26|1|10');
+t('sem pedido não há chave', C.dedupKey(linha('', '26/10/2026', 'X', 'Y', '1', '10'), MD), null);
+t('sem coluna de pedido não há chave', C.dedupKey(linha('1', '26/10/2026', 'X', 'Y', '1', '10'), { date: 1, product: 3, qty: 4, value: 5 }), null);
+const dup = [linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'B1', 'B', '1', '10'), linha('2', '01/11/2026', 'A1', 'A', '1', '10')];
+const dd = C.aggregate(dup, MD, false);
+t('linha repetida do mesmo pedido conta uma vez', [dd.used, dd.duplicates, dd.total], [3, 1, 30]);
+t('produto guarda o SKU', dd.products.map(p => [p.name, p.sku]), [['A', 'A1'], ['B', 'B1']]);
+const semPedido = C.aggregate(dup.map(r => ['', ...r.slice(1)]), MD, false);
+t('sem número de pedido, compras idênticas são mantidas', [semPedido.used, semPedido.duplicates, semPedido.total], [4, 0, 40]);
+t('sem mapear pedido, nada é deduplicado', C.aggregate(dup, { date: 1, product: 3, qty: 4, value: 5 }, false).used, 4);
+t('exemplo sem pedido: zero duplicadas', a.duplicates, 0);
+// Limites
+t('arquivo dentro do limite', C.erroTamanho(C.LIMITES.bytes), null);
+t('arquivo grande demais', C.erroTamanho(C.LIMITES.bytes + 1), 'O arquivo tem 10,1 MB e o limite é 10,0 MB. Exporte um período menor.');
+t('arquivo de 25 MB', C.erroTamanho(25 * 1024 * 1024), 'O arquivo tem 25,0 MB e o limite é 10,0 MB. Exporte um período menor.');
+t('linhas dentro do limite', C.erroLinhas(C.LIMITES.linhas, C.LIMITES.linhas, 'linhas'), null);
+t('linhas demais', C.erroLinhas(123456, C.LIMITES.linhas, 'linhas'), 'O arquivo tem 123.456 linhas e o limite é 100.000. Exporte um período menor.');
+t('posts demais', C.erroLinhas(5001, C.LIMITES.posts, 'posts'), 'O arquivo tem 5.001 posts e o limite é 5.000. Exporte um período menor.');
+t('limites definidos', C.LIMITES, { bytes: 10485760, linhas: 100000, posts: 5000 });
+// Nomes perigosos como chave
+const perigo = C.aggregate([['01/11/2026', '__proto__', '1', '10'], ['02/11/2026', 'constructor', '2', '5'], ['03/11/2026', 'toString', '1', '1'],
+  ['04/11/2026', 'hasOwnProperty', '1', '1'], ['04/11/2026', '__proto__', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false);
+t('__proto__ e constructor viram produtos', perigo.products.map(p => [p.name, p.units, p.revenue]),
+  [['__proto__', 2, 20], ['constructor', 2, 5], ['toString', 1, 1], ['hasOwnProperty', 1, 1]]);
+t('Object.prototype não é poluído', [({}).units, ({}).revenue, ({}).byWeek, typeof ({}).toString], [undefined, undefined, undefined, 'function']);
+t('total com nomes perigosos', [perigo.used, perigo.total], [5, 27]);
+t('productNames com __proto__', C.productNames([['__proto__'], ['constructor'], ['__proto__'], ['A']], 0), ['__proto__', 'A', 'constructor']);
+const recP = C.recomendar(perigo.products, [1, 2, 3, 4, 5].map(() => ({ product: '__proto__' })).concat([{ product: 'constructor' }, { product: 'valueOf' }]));
+t('recomendar com __proto__', recP.map(r => [r.name, r.posts]).sort(), [['__proto__', 5], ['constructor', 1], ['hasOwnProperty', 0], ['toString', 0], ['valueOf', 1]]);
+t('sugestão com produto constructor', C.suggestProduct('novo constructor chegou', ['constructor', 'Bola']), { product: 'constructor', confidence: 'alta' });
+t('palavra constructor pesa como as outras', C.suggestProduct('o constructor azul', ['Kit constructor verde', 'Bola azul grande']), { product: null, confidence: 'nenhuma' });
+t('semanal com __proto__', C.serieSemanal(perigo, [{ date: '2026-11-02', product: '__proto__' }], '__proto__'), [{ week: '2026-10-26', posts: 0, revenue: 10 }, { week: '2026-11-02', posts: 1, revenue: 10 }]);
+t('Object.prototype segue limpo', Object.keys(Object.prototype), []);
 // Posts
 const pp = C.parsePosts(C.SAMPLE_POSTS);
 t('posts de exemplo lidos', [pp.posts.length, pp.skipped], [18, 0]);
@@ -107,7 +224,38 @@ t('semanal: preenche semanas vazias', C.serieSemanal(null, [{ date: '2026-11-02'
 t('semanal: ignora genéricos e sem produto', C.serieSemanal(null, [{ date: '2026-11-02', product: 'X', generic: true }, { date: '2026-11-03', product: null }, { date: 'xx', product: 'X' }], 'X'),
   [{ week: '2026-11-02', posts: 0, revenue: 0 }]);
 t('semanal: produto sem vendas', C.serieSemanal(a, ps, 'Produto Z').map(w => w.revenue), [0, 0, 0]);
+t('semanal: intervalo máximo tem teto', C.serieSemanal(null, [{ date: '2000-01-03', product: 'X' }, { date: '2100-12-31', product: 'X' }], 'X').length <= C.MAX_SEMANAS, true);
+t('semanal: intervalo máximo cobre o fim', C.serieSemanal(null, [{ date: '2000-01-03', product: 'X' }, { date: '2100-12-31', product: 'X' }], 'X').slice(-1)[0], { week: '2100-12-27', posts: 1, revenue: 0 });
+t('semanal: datas fora da faixa são ignoradas', C.serieSemanal(null, [{ date: '1000-01-01', product: 'X' }, { date: '9999-12-31', product: 'X' }, { date: '2026-11-02', product: 'X' }], 'X'), [{ week: '2026-11-02', posts: 1, revenue: 0 }]);
+t('semanal: semana inválida nas vendas', C.serieSemanal({ weeks: [{ week: 'xx' }], products: [] }, [], 'X'), []);
+t('agregação ignora datas inexistentes', C.aggregate([['31/02/2026', 'P', '1', '10'], ['01/01/1500', 'P', '1', '10'], ['01/03/2026', 'P', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false).skipped, 2);
 t('semanal: sem dados', C.serieSemanal(null, [], 'X'), []);
+
+// CSVs de demonstração (exemplos/)
+const fs = require('fs'), path = require('path');
+const ler = f => C.decode(fs.readFileSync(path.join(__dirname, 'exemplos', f)));
+const vt = ler('vendas-teste.csv'), pt = ler('posts-teste.csv');
+t('exemplo vendas: separador', C.detectDelimiter(vt), ';');
+const vr = C.parseCSV(vt, ';'), vh = vr.shift(), vg = C.guessColumns(vh);
+const vm = { date: vg.date, product: vg.product, qty: vg.qty, value: vg.value };
+const va = C.aggregate(vr, vm, vg.unitPrice);
+t('exemplo vendas: 88 importadas, 2 ignoradas', [va.used, va.skipped], [88, 2]);
+t('exemplo vendas: total R$ 26.986,30', Math.round(va.total * 100) / 100, 26986.3);
+t('exemplo vendas: sem devoluções nem duplicadas', [va.returns.rows, va.canceled.rows, va.duplicates], [0, 0, 0]);
+t('exemplo vendas: com pedido e SKU, mesmo resultado', (b => [b.used, Math.round(b.total * 100) / 100, b.duplicates])(C.aggregate(vr, vg, vg.unitPrice)), [88, 26986.3, 0]);
+const vn = C.productNames(vr, vm.product);
+t('exemplo vendas: 6 produtos', vn.length, 6);
+const vp = C.parsePosts(pt);
+t('exemplo posts: separador', C.detectDelimiter(pt), ';');
+t('exemplo posts: 30 lidos, 1 sem data ignorado', [vp.posts.length, vp.skipped], [30, 1]);
+const vs = C.suggestPosts(vp.posts, vn).map(p => ({ date: p.date, product: p.product, generic: /raquete ou borracha/i.test(p.caption) }));
+const vrel = C.relatorio(va, vs);
+t('exemplo: 26 posts com produto', vrel.postsComProduto, 26);
+const vac = {}; vrel.recomendacoes.forEach(r => { vac[r.name] = r.action; });
+t('exemplo: Raquete Pro Carbono é regar', vac['Raquete Pro Carbono'], 'regar');
+t('exemplo: Bolinha 3 Estrelas é podar', vac['Bolinha 3 Estrelas'], 'podar');
+t('exemplo: série semanal da raquete soma a receita', Math.round(C.serieSemanal(va, vs, 'Raquete Pro Carbono').reduce((x, w) => x + w.revenue, 0) * 100) / 100,
+  Math.round(va.products.filter(p => p.name === 'Raquete Pro Carbono')[0].revenue * 100) / 100);
 
 console.log(ok + ' ok, ' + bad + ' falhas');
 process.exit(bad ? 1 : 0);
