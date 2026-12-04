@@ -82,21 +82,28 @@
 
   function norm(h) { return String(h).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
-  // Procura a coluna de cada campo: primeiro cabeçalho idêntico a uma chave, depois que
-  // contém a chave sem palavras a evitar (ex.: "Nome do cliente" para produto) e, por fim,
-  // qualquer um que contenha a chave (exceto em campos estritos). Colunas já usadas ficam de fora.
+  // Procura a coluna de cada campo, chave por chave (em ordem de preferência): cabeçalho
+  // idêntico à chave, depois que a contém sem palavras a evitar (ex.: "Nome do cliente" para
+  // produto). Por fim, qualquer um que contenha uma chave (exceto em campos estritos).
+  // Colunas já usadas ficam de fora.
   function finder(headers) {
     var H = headers.map(function (h) { return norm(h).replace(/[^a-z0-9]+/g, ' ').trim(); }), taken = [];
     return function (keys, avoid, strict) {
       avoid = avoid || [];
       function free(i) { return taken.indexOf(i) < 0; }
       function bad(i) { return avoid.some(function (a) { return H[i].indexOf(a) >= 0; }); }
-      var tests = [function (i, k) { return H[i] === k; }, function (i, k) { return H[i].indexOf(k) >= 0 && !bad(i); }];
-      if (!strict) tests.push(function (i, k) { return H[i].indexOf(k) >= 0; });
-      for (var p = 0; p < tests.length; p++)
-        for (var k = 0; k < keys.length; k++)
-          for (var i = 0; i < H.length; i++)
-            if (free(i) && tests[p](i, keys[k])) { taken.push(i); return i; }
+      function first(test) {
+        for (var i = 0; i < H.length; i++) if (free(i) && test(i)) { taken.push(i); return i; }
+        return -1;
+      }
+      var k, i;
+      for (k = 0; k < keys.length; k++) {
+        if ((i = first(function (j) { return H[j] === keys[k]; })) >= 0) return i;
+        if ((i = first(function (j) { return H[j].indexOf(keys[k]) >= 0 && !bad(j); })) >= 0) return i;
+      }
+      if (strict) return -1;
+      for (k = 0; k < keys.length; k++)
+        if ((i = first(function (j) { return H[j].indexOf(keys[k]) >= 0; })) >= 0) return i;
       return -1;
     };
   }
@@ -105,7 +112,7 @@
   function guessColumns(headers) {
     var find = finder(headers), H = headers.map(norm);
     var date = find(['data', 'date', 'emissao'], ['entrega', 'previs', 'vencimento', 'nascimento']);
-    var product = find(['descricao', 'produto', 'item', 'nome', 'sku'], ['cliente', 'comprador', 'vendedor', 'transportad', 'contato', 'loja']);
+    var product = find(['descricao', 'produto', 'item', 'nome', 'sku'], ['cliente', 'comprador', 'vendedor', 'transportad', 'contato', 'loja', 'frete']);
     var qty = find(['quant', 'qtd', 'qtde']);
     var value = find(['valor total', 'total', 'valor', 'preco', 'price'], ['frete', 'desconto', 'imposto', 'taxa', 'comiss']);
     var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'], ['data', 'valor', 'situacao', 'status', 'total'], true);
