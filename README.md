@@ -69,7 +69,7 @@ Protótipo funcional, desenvolvido para o Hack Brasil 2026 (4 a 30 de novembro).
 - [x] Painel de cruzamento e gráfico semanal por produto
 - [x] Recomendações por produto (regar, manter, podar)
 - [x] Relatório para impressão ou PDF
-- [x] 194 testes automáticos, executados a cada commit
+- [x] 215 testes automáticos, executados a cada commit
 - [ ] Marcação de posts por IA
 - [ ] Link rastreável por post
 - [ ] Conexão automática com o ERP
@@ -88,6 +88,8 @@ Protótipo funcional, desenvolvido para o Hack Brasil 2026 (4 a 30 de novembro).
   - Valor ou quantidade negativa é tratado como devolução e descontado da receita. Se houver coluna de situação, pedidos cancelados ficam fora do total e devolvidos são descontados.
   - Linhas repetidas só são removidas quando há número de pedido: mesmo pedido, item (SKU ou nome), data, quantidade e valor. Sem número de pedido, compras idênticas são mantidas, porque podem ser legítimas. Duas linhas realmente iguais dentro do mesmo pedido contam uma vez. Reimportar o mesmo arquivo em outra sessão não é detectado, já que nada é salvo.
   - Limites: arquivos de até 10 MB, até 100.000 linhas de vendas e até 5.000 posts.
+  - SKU, número do pedido e situação são colunas opcionais no importador: o Gardd sugere cada uma pelo cabeçalho e você pode trocar ou deixar "(sem coluna)". Pedido vazio, só com zeros ou sem letra ou dígito (como `-`) não conta como pedido válido para remover repetidas.
+  - Os produtos continuam agrupados pelo nome. O SKU é guardado no resultado, mas o mesmo produto com nomes diferentes aparece separado, e SKUs diferentes com o mesmo nome aparecem juntos. A identidade do produto por SKU fica para a próxima evolução da arquitetura de dados.
 
 ## Próximos passos (fora desta entrega)
 
