@@ -69,7 +69,7 @@ Protótipo funcional, desenvolvido para o Hack Brasil 2026 (4 a 30 de novembro).
 - [x] Painel de cruzamento e gráfico semanal por produto
 - [x] Recomendações por produto (regar, manter, podar)
 - [x] Relatório para impressão ou PDF
-- [x] 215 testes automáticos, executados a cada commit
+- [x] 220 testes automáticos, executados a cada commit
 - [ ] Marcação de posts por IA
 - [ ] Link rastreável por post
 - [ ] Conexão automática com o ERP
