@@ -81,6 +81,8 @@ t('exportação do Bling', [gb.order, gb.date, gb.sku, gb.product, gb.qty, gb.va
 t('data do pedido não é número do pedido', C.guessColumns(['Data do pedido', 'Produto', 'Valor']).order, -1);
 t('valor total do item vence valor', C.guessColumns(['Data', 'Produto', 'Quantidade', 'Valor', 'Valor total do item']).value, 4);
 t('descrição do produto vence SKU', [C.guessColumns(['Data', 'SKU', 'Descrição do produto', 'Valor']).product, C.guessColumns(['Data', 'SKU', 'Descrição do produto', 'Valor']).sku], [2, 1]);
+t('total de itens não é valor', C.guessColumns(['Data', 'Produto', 'Valor', 'Total de itens']).value, 2);
+t('total de itens fica para correção manual da quantidade', C.guessColumns(['Data', 'Produto', 'Valor', 'Total de itens']).qty, -1);
 t('posts: legenda exata', C.guessPostColumns(['Data', 'Texto alternativo', 'Legenda']).caption, 2);
 const a = C.aggregate(rows, m, m.unitPrice);
 t('linhas usadas', [a.used, a.skipped], [14, 0]);

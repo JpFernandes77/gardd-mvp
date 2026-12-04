@@ -117,7 +117,7 @@
     var date = find(['data', 'date', 'emissao'], ['entrega', 'previs', 'vencimento', 'nascimento']);
     var product = find(['descricao', 'produto', 'item', 'nome', 'sku'], ['cliente', 'comprador', 'vendedor', 'transportad', 'contato', 'loja', 'frete']);
     var qty = find(['quant', 'qtd', 'qtde']);
-    var value = find(['valor total', 'total', 'valor', 'preco', 'price'], ['frete', 'desconto', 'imposto', 'taxa', 'comiss']);
+    var value = find(['valor total', 'total', 'valor', 'preco', 'price'], ['frete', 'desconto', 'imposto', 'taxa', 'comiss', 'itens', 'quant', 'qtd', 'unidades']);
     var order = find(['numero do pedido', 'n do pedido', 'pedido', 'order id', 'order'], ['data', 'valor', 'situacao', 'status', 'total'], true);
     var sku = find(['sku', 'codigo do produto', 'codigo', 'referencia'], ['pedido', 'cliente', 'rastreio', 'nota'], true);
     return {
