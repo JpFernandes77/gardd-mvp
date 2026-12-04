@@ -62,6 +62,20 @@ t('participações somam 1', Math.round(a.products.reduce((s, p) => s + p.share,
 t('período', [a.from, a.to], ['2026-11-02', '2026-11-19']);
 const b = C.aggregate([['', 'x', '1', '10'], ['01/11/2026', 'P', '1', '1,5']], { date: 0, product: 1, qty: 2, value: 3 }, false);
 t('ignora linhas incompletas', [b.used, b.skipped], [1, 1]);
+// Nomes perigosos como chave
+const perigo = C.aggregate([['01/11/2026', '__proto__', '1', '10'], ['02/11/2026', 'constructor', '2', '5'], ['03/11/2026', 'toString', '1', '1'],
+  ['04/11/2026', 'hasOwnProperty', '1', '1'], ['04/11/2026', '__proto__', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false);
+t('__proto__ e constructor viram produtos', perigo.products.map(p => [p.name, p.units, p.revenue]),
+  [['__proto__', 2, 20], ['constructor', 2, 5], ['toString', 1, 1], ['hasOwnProperty', 1, 1]]);
+t('Object.prototype não é poluído', [({}).units, ({}).revenue, ({}).byWeek, typeof ({}).toString], [undefined, undefined, undefined, 'function']);
+t('total com nomes perigosos', [perigo.used, perigo.total], [5, 27]);
+t('productNames com __proto__', C.productNames([['__proto__'], ['constructor'], ['__proto__'], ['A']], 0), ['__proto__', 'A', 'constructor']);
+const recP = C.recomendar(perigo.products, [1, 2, 3, 4, 5].map(() => ({ product: '__proto__' })).concat([{ product: 'constructor' }, { product: 'valueOf' }]));
+t('recomendar com __proto__', recP.map(r => [r.name, r.posts]).sort(), [['__proto__', 5], ['constructor', 1], ['hasOwnProperty', 0], ['toString', 0], ['valueOf', 1]]);
+t('sugestão com produto constructor', C.suggestProduct('novo constructor chegou', ['constructor', 'Bola']), { product: 'constructor', confidence: 'alta' });
+t('palavra constructor pesa como as outras', C.suggestProduct('o constructor azul', ['Kit constructor verde', 'Bola azul grande']), { product: null, confidence: 'nenhuma' });
+t('semanal com __proto__', C.serieSemanal(perigo, [{ date: '2026-11-02', product: '__proto__' }], '__proto__'), [{ week: '2026-10-26', posts: 0, revenue: 10 }, { week: '2026-11-02', posts: 1, revenue: 10 }]);
+t('Object.prototype segue limpo', Object.keys(Object.prototype), []);
 // Posts
 const pp = C.parsePosts(C.SAMPLE_POSTS);
 t('posts de exemplo lidos', [pp.posts.length, pp.skipped], [18, 0]);

@@ -69,6 +69,9 @@
     return x.toISOString().slice(0, 10);
   }
 
+  // Mapas sem protótipo: nomes vindos do CSV como __proto__ ou constructor viram chaves comuns.
+  function dict() { return Object.create(null); }
+
   function norm(h) { return String(h).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
 
   function guessColumns(headers) {
@@ -89,7 +92,7 @@
   }
 
   function aggregate(rows, m, unitPrice) {
-    var byP = {}, byW = {}, used = 0, skipped = 0, from = null, to = null;
+    var byP = dict(), byW = dict(), used = 0, skipped = 0, from = null, to = null;
     rows.forEach(function (r) {
       var name = (r[m.product] || '').trim();
       var dt = parseDate(r[m.date]);
@@ -98,7 +101,7 @@
       if (!name || !dt || isNaN(qty) || isNaN(val)) { skipped++; return; }
       var total = unitPrice ? val * qty : val;
       used++;
-      var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: {} });
+      var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: dict() });
       p.units += qty; p.revenue += total;
       var w = weekStart(dt), k = byW[w] || (byW[w] = { week: w, units: 0, revenue: 0 });
       k.units += qty; k.revenue += total;
@@ -167,7 +170,7 @@
   }
 
   function productNames(rows, col) {
-    var seen = {}, out = [];
+    var seen = dict(), out = [];
     rows.forEach(function (r) {
       var n = (r[col] || '').trim();
       if (n && !seen[n]) { seen[n] = 1; out.push(n); }
@@ -175,7 +178,7 @@
     return out.sort(function (a, b) { return a.localeCompare(b, 'pt-BR'); });
   }
 
-  var STOP = {};
+  var STOP = dict();
   ('a o as os e de da do das dos em no na nos nas um uma uns umas para pra pro por com sem que ' +
    'se ao aos ou the and of').split(' ').forEach(function (w) { STOP[w] = 1; });
 
@@ -222,7 +225,7 @@
       return { product: full[0].name, confidence: full.length === 1 ? 'alta' : 'media' };
     }
 
-    var df = {};
+    var df = dict();
     info.forEach(function (p) {
       p.sig = p.content.filter(function (w, i, a) { return a.indexOf(w) === i && (w.length > 1 || /\d/.test(w)); });
       p.sig.forEach(function (w) { df[w] = (df[w] || 0) + 1; });
@@ -284,7 +287,7 @@
   // produtos: [{ name, revenue }] (como em aggregate().products).
   // posts: [{ product }]; product nulo ou generic: true é ignorado.
   function recomendar(produtos, posts) {
-    var by = {}, order = [];
+    var by = dict(), order = [];
     function get(name) {
       if (!by[name]) { by[name] = { name: name, posts: 0, revenue: 0 }; order.push(name); }
       return by[name];
@@ -338,7 +341,7 @@
   // Devolve [{ week, posts, revenue }] do produto, semana a semana (começando na segunda),
   // cobrindo todo o período das vendas e dos posts, inclusive semanas sem nada.
   function serieSemanal(vendas, posts, produto) {
-    var weeks = {}, count = {}, min = null, max = null;
+    var weeks = dict(), count = dict(), min = null, max = null;
     function add(w) { weeks[w] = 1; if (!min || w < min) min = w; if (!max || w > max) max = w; }
     ((vendas && vendas.weeks) || []).forEach(function (w) { add(w.week); });
     (posts || []).forEach(function (p) {
@@ -349,7 +352,7 @@
     });
     if (!min) return [];
     var prod = ((vendas && vendas.products) || []).filter(function (p) { return p.name === produto; })[0];
-    var byWeek = (prod && prod.byWeek) || {}, out = [], d = parseDate(min);
+    var byWeek = (prod && prod.byWeek) || dict(), out = [], d = parseDate(min);
     if (!d) return [];
     for (var w = min; w <= max && out.length < MAX_SEMANAS; d.setUTCDate(d.getUTCDate() + 7), w = d.toISOString().slice(0, 10))
       out.push({ week: w, posts: count[w] || 0, revenue: byWeek[w] || 0 });
