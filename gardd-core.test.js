@@ -10,6 +10,20 @@ t('número com milhar e vírgula', C.parseNumber('R$ 1.234,56'), 1234.56);
 t('número com vírgula', C.parseNumber('89,90'), 89.9);
 t('número com ponto', C.parseNumber('12.50'), 12.5);
 t('número inválido', Number.isNaN(C.parseNumber('abc')), true);
+// Números no formato brasileiro
+t('milhar sem decimais', C.parseNumber('1.234'), 1234);
+t('milhões sem decimais', C.parseNumber('1.234.567'), 1234567);
+t('milhões com decimais', C.parseNumber('1.234.567,89'), 1234567.89);
+t('vírgula com 3 casas', C.parseNumber('1,234'), 1.234);
+t('zero com ponto é decimal', C.parseNumber('0.500'), 0.5);
+t('formato americano completo', C.parseNumber('1,234.56'), 1234.56);
+t('negativo', C.parseNumber('-5,00'), -5);
+t('negativo com R$', C.parseNumber('R$ -1.234,50'), -1234.5);
+t('espaço não separável', C.parseNumber('R$\u00a089,90'), 89.9);
+t('inteiro', C.parseNumber('42'), 42);
+['1.23.4', '1,234,567', '12,34,5', ',5', '5,', '.5', '1.2,3', '1e3', '--5', 'R$', '', ' ', '12a', '1.234,5.6', 'NaN', 'Infinity']
+  .forEach(v => t('número inválido: ' + JSON.stringify(v), Number.isNaN(C.parseNumber(v)), true));
+t('número nulo', Number.isNaN(C.parseNumber(null)), true);
 t('data com hora', C.parseDate('05/11/2026 14:30').toISOString().slice(0, 10), '2026-11-05');
 t('data ISO', C.parseDate('2026-11-05').toISOString().slice(0, 10), '2026-11-05');
 t('data inválida', C.parseDate('xx'), null);

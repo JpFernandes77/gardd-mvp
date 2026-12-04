@@ -32,13 +32,19 @@
     return rows;
   }
 
-  // Aceita "1.234,56", "R$ 89,90" e "12.50".
+  // Formato brasileiro: "1.234,56", "R$ 89,90", "1.234" (milhar) e "-5,00".
+  // Também aceita "12.50" e "1,234.56". Formatos ambíguos ou inválidos viram NaN,
+  // em vez de um número errado. Limitação: "100.000" é lido como cem mil.
   function parseNumber(s) {
     if (s == null) return NaN;
-    s = String(s).replace(/[R$\s]/g, '');
-    if (s === '') return NaN;
-    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
-    return /^-?\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+    s = String(s).replace(/[R$\s\u00a0]/g, '');
+    var neg = s.charAt(0) === '-';
+    if (neg) s = s.slice(1);
+    if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s) || /^\d+,\d+$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(s)) s = s.replace(/,/g, '');
+    if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+    var n = parseFloat(s);
+    return neg ? -n : n;
   }
 
   // Aceita dd/mm/aaaa (com ou sem hora) e aaaa-mm-dd.
