@@ -137,7 +137,8 @@
     return qty < 0 || val < 0 ? 'devolucao' : 'venda';
   }
 
-  // Chave para deduplicar linhas: pedido + item (SKU ou nome) + data + quantidade + valor.
+  // Chave para deduplicar linhas: pedido + item (SKU ou nome) + data + quantidade + valor + tipo
+  // (venda, devolução ou cancelamento), para uma devolução não ser descartada como cópia da venda.
   // Sem número de pedido válido (vazio, só zeros ou sem letra/dígito, como "-") devolve null:
   // duas compras idênticas no mesmo dia podem ser legítimas.
   // Limitação: duas linhas iguais (mesmo item, quantidade e valor) no mesmo pedido contam uma vez.
@@ -147,7 +148,8 @@
     var item = (m.sku >= 0 && (r[m.sku] || '').trim()) || (r[m.product] || '').trim();
     var dt = parseDate(r[m.date]), qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1, val = parseNumber(r[m.value]);
     if (!item || !dt || isNaN(qty) || isNaN(val)) return null;
-    return [order, norm(item), dt.toISOString().slice(0, 10), qty, val].join('|');
+    var kind = classify(m.status >= 0 ? r[m.status] : '', qty, val);
+    return [order, norm(item), dt.toISOString().slice(0, 10), qty, val, kind].join('|');
   }
 
   // m: { date, product, qty, value } e, opcionais, status (situação), sku e order (pedido).

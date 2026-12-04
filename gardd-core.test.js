@@ -113,8 +113,8 @@ t('coluna de situação sugerida', C.guessColumns(['Data', 'Produto', 'Valor', '
 // Deduplicação
 const MD = { order: 0, date: 1, sku: 2, product: 3, qty: 4, value: 5 };
 const linha = (o, d, sku, n, q, v) => [o, d, sku, n, q, v];
-t('chave com pedido e SKU', C.dedupKey(linha('48211', '26/10/2026', 'BOL-003', 'Bolinha', '3', '119,70'), MD), '48211|bol-003|2026-10-26|3|119.7');
-t('chave sem SKU usa o nome', C.dedupKey(linha('1', '26/10/2026', '', 'Bolinha Ç', '1', '10'), MD), '1|bolinha c|2026-10-26|1|10');
+t('chave com pedido e SKU', C.dedupKey(linha('48211', '26/10/2026', 'BOL-003', 'Bolinha', '3', '119,70'), MD), '48211|bol-003|2026-10-26|3|119.7|venda');
+t('chave sem SKU usa o nome', C.dedupKey(linha('1', '26/10/2026', '', 'Bolinha Ç', '1', '10'), MD), '1|bolinha c|2026-10-26|1|10|venda');
 t('sem pedido não há chave', C.dedupKey(linha('', '26/10/2026', 'X', 'Y', '1', '10'), MD), null);
 t('sem coluna de pedido não há chave', C.dedupKey(linha('1', '26/10/2026', 'X', 'Y', '1', '10'), { date: 1, product: 3, qty: 4, value: 5 }), null);
 const dup = [linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'A1', 'A', '1', '10'), linha('1', '01/11/2026', 'B1', 'B', '1', '10'), linha('2', '01/11/2026', 'A1', 'A', '1', '10')];
@@ -241,9 +241,12 @@ t('columnMap: valores inválidos', C.columnMap({ date: 'x', product: '', qty: '1
 t('columnMap: vazio', C.columnMap(), { date: -1, product: -1, qty: -1, value: -1, sku: -1, order: -1, status: -1 });
 t('dedup: pedido "-" não é válido', C.dedupKey(['-', '01/11/2026', 'A1', 'A', '1', '10'], MD), null);
 t('dedup: pedido "0000" não é válido', C.dedupKey(['0000', '01/11/2026', 'A1', 'A', '1', '10'], MD), null);
-t('dedup: pedido com letras é válido', C.dedupKey(['PED-7', '01/11/2026', 'A1', 'A', '1', '10'], MD), 'PED-7|a1|2026-11-01|1|10');
+t('dedup: pedido com letras é válido', C.dedupKey(['PED-7', '01/11/2026', 'A1', 'A', '1', '10'], MD), 'PED-7|a1|2026-11-01|1|10|venda');
 t('dedup: pedidos inválidos mantêm compras idênticas', C.aggregate([['-', '01/11/2026', 'A1', 'A', '1', '10'], ['-', '01/11/2026', 'A1', 'A', '1', '10'], ['0', '01/11/2026', 'A1', 'A', '1', '10'], ['0', '01/11/2026', 'A1', 'A', '1', '10']], MD, false).used, 4);
 
+const MDS = Object.assign({ status: 6 }, MD);
+const vd = C.aggregate([['9', '01/11/2026', 'A1', 'A', '1', '10', 'Atendido'], ['9', '01/11/2026', 'A1', 'A', '1', '10', 'Devolvido'], ['9', '01/11/2026', 'A1', 'A', '1', '10', 'Atendido']], MDS, false);
+t('dedup: devolução no mesmo pedido não é cópia da venda', [vd.used, vd.duplicates, vd.returns.rows, vd.total], [2, 1, 1, 0]);
 const CSV01 = [
   'Pedido;Data;SKU;Produto;Qtd;Valor total;Situação',
   '1001;03/11/2026;CAM-01;Camiseta Lisa;2;100,00;Atendido',
