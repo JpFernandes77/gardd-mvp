@@ -62,6 +62,23 @@ t('participações somam 1', Math.round(a.products.reduce((s, p) => s + p.share,
 t('período', [a.from, a.to], ['2026-11-02', '2026-11-19']);
 const b = C.aggregate([['', 'x', '1', '10'], ['01/11/2026', 'P', '1', '1,5']], { date: 0, product: 1, qty: 2, value: 3 }, false);
 t('ignora linhas incompletas', [b.used, b.skipped], [1, 1]);
+// Devoluções e cancelamentos
+const M5 = { date: 0, product: 1, qty: 2, value: 3, status: 4 };
+t('classifica venda', C.classify('', 1, 10), 'venda');
+t('classifica negativo como devolução', [C.classify('', -1, 10), C.classify('', 1, -10)], ['devolucao', 'devolucao']);
+t('classifica pela situação', [C.classify('Cancelado', 1, 10), C.classify('Devolvido', 1, 10), C.classify('Estornado', 1, 10), C.classify('Atendido', 1, 10)],
+  ['cancelamento', 'devolucao', 'devolucao', 'venda']);
+const dv = C.aggregate([['01/11/2026', 'P', '2', '100'], ['02/11/2026', 'P', '-1', '-50']], { date: 0, product: 1, qty: 2, value: 3 }, false);
+t('devolução negativa entra líquida (como antes)', [dv.used, dv.total, dv.products[0].units], [2, 50, 1]);
+t('devolução é contada', dv.returns, { rows: 1, units: 1, revenue: 50 });
+const dvu = C.aggregate([['01/11/2026', 'P', '2', '50'], ['02/11/2026', 'P', '-1', '-50']], { date: 0, product: 1, qty: 2, value: 3 }, true);
+t('devolução com preço unitário não vira receita positiva', [dvu.total, dvu.products[0].units, dvu.returns.revenue], [50, 1, 50]);
+const st = C.aggregate([['01/11/2026', 'P', '2', '100', 'Atendido'], ['02/11/2026', 'P', '1', '50', 'Cancelado'], ['03/11/2026', 'P', '1', '30', 'Devolvido']], M5, false);
+t('cancelado fica fora do total', [st.used, st.total, st.canceled], [2, 70, { rows: 1, revenue: 50 }]);
+t('devolvido pela situação subtrai', [st.products[0].units, st.returns], [1, { rows: 1, units: 1, revenue: 30 }]);
+t('sem situação mapeada nada muda', C.aggregate([['01/11/2026', 'P', '1', '50', 'Cancelado']], { date: 0, product: 1, qty: 2, value: 3 }, false).total, 50);
+t('sem devoluções: contadores zerados', [a.returns, a.canceled], [{ rows: 0, units: 0, revenue: 0 }, { rows: 0, revenue: 0 }]);
+t('coluna de situação sugerida', C.guessColumns(['Data', 'Produto', 'Valor', 'Situação']).status, 3);
 // Nomes perigosos como chave
 const perigo = C.aggregate([['01/11/2026', '__proto__', '1', '10'], ['02/11/2026', 'constructor', '2', '5'], ['03/11/2026', 'toString', '1', '1'],
   ['04/11/2026', 'hasOwnProperty', '1', '1'], ['04/11/2026', '__proto__', '1', '10']], { date: 0, product: 1, qty: 2, value: 3 }, false);

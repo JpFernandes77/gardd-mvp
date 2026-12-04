@@ -87,12 +87,25 @@
       product: find(['descricao', 'produto', 'item', 'nome', 'sku']),
       qty: find(['quant', 'qtd', 'qtde']),
       value: value,
-      unitPrice: value >= 0 && /unit/.test(H[value])
+      unitPrice: value >= 0 && /unit/.test(H[value]),
+      status: find(['situacao', 'status'])
     };
   }
 
+  // Tipo da linha: 'cancelamento' e 'devolucao' pela coluna de situação, se mapeada;
+  // sem ela, quantidade ou valor negativo indica devolução/estorno.
+  function classify(status, qty, val) {
+    var s = norm(status || '');
+    if (/cancel/.test(s)) return 'cancelamento';
+    if (/devol|estorn|reembols|chargeback/.test(s)) return 'devolucao';
+    return qty < 0 || val < 0 ? 'devolucao' : 'venda';
+  }
+
+  // m: { date, product, qty, value } e, opcionais, status (situação), sku e order (pedido).
+  // Devoluções entram com valor negativo (receita líquida); cancelamentos ficam fora do total.
   function aggregate(rows, m, unitPrice) {
     var byP = dict(), byW = dict(), used = 0, skipped = 0, from = null, to = null;
+    var returns = { rows: 0, units: 0, revenue: 0 }, canceled = { rows: 0, revenue: 0 };
     rows.forEach(function (r) {
       var name = (r[m.product] || '').trim();
       var dt = parseDate(r[m.date]);
@@ -100,6 +113,12 @@
       var val = parseNumber(r[m.value]);
       if (!name || !dt || isNaN(qty) || isNaN(val)) { skipped++; return; }
       var total = unitPrice ? val * qty : val;
+      var kind = classify(m.status >= 0 ? r[m.status] : '', qty, val);
+      if (kind === 'cancelamento') { canceled.rows++; canceled.revenue += Math.abs(total); return; }
+      if (kind === 'devolucao') {
+        qty = -Math.abs(qty); total = -Math.abs(total);
+        returns.rows++; returns.units -= qty; returns.revenue -= total;
+      }
       used++;
       var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: dict() });
       p.units += qty; p.revenue += total;
@@ -115,7 +134,7 @@
     var total = products.reduce(function (s, p) { return s + p.revenue; }, 0);
     products.forEach(function (p) { p.share = total ? p.revenue / total : 0; });
     return {
-      products: products, weeks: weeks, total: total, used: used, skipped: skipped,
+      products: products, weeks: weeks, total: total, used: used, skipped: skipped, returns: returns, canceled: canceled,
       from: from && from.toISOString().slice(0, 10), to: to && to.toISOString().slice(0, 10)
     };
   }
@@ -361,7 +380,7 @@
 
   var api = {
     decode: decode, detectDelimiter: detectDelimiter, parseCSV: parseCSV, parseNumber: parseNumber,
-    parseDate: parseDate, weekStart: weekStart, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
+    parseDate: parseDate, weekStart: weekStart, classify: classify, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
     guessPostColumns: guessPostColumns, parsePosts: parsePosts, productNames: productNames,
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,
     recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,
