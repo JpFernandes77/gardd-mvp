@@ -14,14 +14,14 @@ O mesmo `gardd-core.js` roda nos três ambientes, sem cópia: `module.exports` n
 ## Como rodar
 
 ```
-node gardd-core.test.js                      # 220 testes antigos + 72 novos
+node gardd-core.test.js                      # 294 testes
 deno test --allow-read tests/                # Deno 2.1.4 (versão do Edge Runtime do Supabase CLI 2.122.1)
 python3 -m http.server 8765                  # e abra http://127.0.0.1:8765/tests/navegador.html (título: OK)
 deno run -A tests/bench_blocos.js            # benchmark (todos os cenários)
 ```
 
-Resultados locais: Node 20, 292 ok e 0 falhas. Deno 2.1.4, 3 testes ok com 72 verificações. Chrome 156
-(headless), 73 ok e 0 falhas. Um dos vetores também foi conferido no PostgreSQL local com `sha256()`
+Resultados locais na Etapa 1.3: Node 20, 292 ok e 0 falhas. Deno 2.1.4, 3 testes ok com 72 verificações.
+Chrome 156 (headless), 73 ok e 0 falhas. A Etapa 1.4 somou 2 verificações (294 no Node). Um dos vetores também foi conferido no PostgreSQL local com `sha256()`
 nativo, igual ao que `app.stage_import_chunk` fará.
 
 ## Esquema `gardd-chunked-sha256-v1` (sem mudança em relação à revisão 2.1)
