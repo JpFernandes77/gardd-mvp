@@ -1,0 +1,167 @@
+[
+ {
+  "name": "vazio",
+  "parts": [
+   {
+    "text": ""
+   }
+  ],
+  "expected": {
+   "size": 0,
+   "sha256": "6f2a215527f42fb1afe8a82810c9c626fd89bbade40d179e786105c06a3efc29",
+   "chunks": []
+  }
+ },
+ {
+  "name": "pequeno",
+  "parts": [
+   {
+    "text": "Data;Produto;Qtd;Valor\n05/11/2026;Raquete;1;89,90\n"
+   }
+  ],
+  "expected": {
+   "size": 50,
+   "sha256": "156aba06f9f713770b5e4c1a5c0c558618d7b48505a0bcfcd5a5275816c788ef",
+   "chunks": [
+    [
+     0,
+     50,
+     "153be3c794a9c8c3d3ba568bf50aa64d302940a6fda9c2c8a0da5c45f7e23d2c",
+     "156aba06f9f713770b5e4c1a5c0c558618d7b48505a0bcfcd5a5275816c788ef"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "exemplo vendas",
+  "file": "exemplos/vendas-teste.csv",
+  "expected": {
+   "size": 5670,
+   "sha256": "95ca040b52bfaba3d45a967fcf968e3107445487f8bd56c177552f489fbcc7f4",
+   "chunks": [
+    [
+     0,
+     5670,
+     "7f1a73dfc03b098fccd745d5f6d29151619e091054afacace463f6fb70bc753f",
+     "95ca040b52bfaba3d45a967fcf968e3107445487f8bd56c177552f489fbcc7f4"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "exemplo posts",
+  "file": "exemplos/posts-teste.csv",
+  "expected": {
+   "size": 3090,
+   "sha256": "f244f8342aff4e903c536e03c43519aaae74d014b5ed002bcfeaa4ffe1b560a3",
+   "chunks": [
+    [
+     0,
+     3090,
+     "ba30bc8a999330ef7781b3fa8635c6cc57d7cbb53c128b501acd22469d7c9b1e",
+     "f244f8342aff4e903c536e03c43519aaae74d014b5ed002bcfeaa4ffe1b560a3"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "LF exatamente na posição 524288",
+  "parts": [
+   {
+    "text": "a;\n",
+    "count": 400000
+   }
+  ],
+  "expected": {
+   "size": 1200000,
+   "sha256": "5f2097a07f2d97551c2e6eb4026bccb194cbefc638067ee7a3149763a627ee03",
+   "chunks": [
+    [
+     0,
+     524289,
+     "b2e1db915f61d168770150291d52cd9d26c0aa8ec7067650cbd206627226dc30",
+     "e3d111f5671e6f4bba9243ef800e5efcbe2107976c99dff07bd81553f1595a10"
+    ],
+    [
+     524289,
+     524289,
+     "b2e1db915f61d168770150291d52cd9d26c0aa8ec7067650cbd206627226dc30",
+     "4364fc9c8f4dfeefb884e2bc55ed22836527f99acee18c6ead7af0d49b42ab83"
+    ],
+    [
+     1048578,
+     151422,
+     "46d3865e60ed2b113aa41698e3e3d832c9e123a7f2ebfc72c13867830e008e44",
+     "5f2097a07f2d97551c2e6eb4026bccb194cbefc638067ee7a3149763a627ee03"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "aspas escapadas, quebra no campo, CRLF e UTF-8",
+  "parts": [
+   {
+    "text": "Pedido;Descrição;Qtd\r\n"
+   },
+   {
+    "text": "1;\"Camiseta \"\"Pé\"\" de\nalgodão; azul\";2\r\n",
+    "count": 60000
+   }
+  ],
+  "expected": {
+   "size": 2520024,
+   "sha256": "21581270c935d8d5b3ba0b0e3a1257401f408a3a47a23a037fe0f75ab43a27db",
+   "chunks": [
+    [
+     0,
+     524310,
+     "86e02140a1377a81054ef281a70145909c1b6c48a162850650704ea273e79be6",
+     "44826d17c07b68dff2ee41a9c7d37ac7f9e3bbf5e0e4cf084eb42790e406a804"
+    ],
+    [
+     524310,
+     524328,
+     "6cf3ce002644ec9cab069610f3c98e3ddb1eee99864384ca59c522c7ba66e3fe",
+     "b1d29566fa21f878b6d193c7aae37d2342d4871c12065976faf6bfaa790fffe9"
+    ],
+    [
+     1048638,
+     524328,
+     "6cf3ce002644ec9cab069610f3c98e3ddb1eee99864384ca59c522c7ba66e3fe",
+     "ecb52c3b76fc752fe2712d3e1eb9d709e8562b3d8268daad24a039dd210f4604"
+    ],
+    [
+     1572966,
+     524328,
+     "6cf3ce002644ec9cab069610f3c98e3ddb1eee99864384ca59c522c7ba66e3fe",
+     "2811b9344769e7001e75a71ad30ee5a1225b0af9e2cacc09cd0c48c86e71301f"
+    ],
+    [
+     2097294,
+     422730,
+     "28d76ee3c523a9e950a4a1f153753247b2d7293a94d82666dbdf6e223dbdc607",
+     "21581270c935d8d5b3ba0b0e3a1257401f408a3a47a23a037fe0f75ab43a27db"
+    ]
+   ]
+  }
+ },
+ {
+  "name": "bloco sem terminador em 2 MiB",
+  "parts": [
+   {
+    "text": "a;b\n\""
+   },
+   {
+    "text": "x\n",
+    "count": 1100000
+   },
+   {
+    "text": "\"\n"
+   }
+  ],
+  "expected": {
+   "error": "invalid_chunk",
+   "offset": 0
+  }
+ }
+]

@@ -125,6 +125,10 @@ Este repositório e a demonstração usam apenas **dados fictícios**. Nenhum da
 
 Código publicado para avaliação do Hack Brasil 2026. Todos os direitos reservados. Para outros usos, entre em contato.
 
+## Núcleo em blocos (Etapa 1.3)
+
+O `gardd-core.js` também roda no Deno e ganhou `normalizeRows`, `chunkBoundaries`, `verifyChunk`, `hashChain` (`gardd-chunked-sha256-v1`) e `decodeChunk`, que serão usados no envio em blocos. O frontend não mudou. Testes, paridade e benchmark estão em `tests/README.md`.
+
 ## Autor
 
 João Fernandes, criador do Gardd. LinkedIn: (https://www.linkedin.com/in/joaopedrofernandes7/)

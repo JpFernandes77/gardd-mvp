@@ -25,9 +25,10 @@
     return best;
   }
 
-  function parseCSV(text, d) {
+  // keepBom: num bloco que não é o primeiro, um U+FEFF inicial é conteúdo, não BOM.
+  function parseCSV(text, d, keepBom) {
     var rows = [], row = [], f = '', q = false;
-    text = text.replace(/^\uFEFF/, '');
+    if (!keepBom) text = text.replace(/^\uFEFF/, '');
     function end() { row.push(f); f = ''; if (row.length > 1 || row[0] !== '') rows.push(row); row = []; }
     for (var i = 0; i < text.length; i++) {
       var c = text[i];
@@ -150,8 +151,8 @@
   }
 
   function dedupKey(r, m) {
-    var order = m.order >= 0 ? (r[m.order] || '').trim() : '';
-    if (!/[a-z0-9]/i.test(order) || /^0+$/.test(order)) return null;
+    var order = pedidoValido(r, m);
+    if (!order) return null;
     var item = skuValido(r, m) || (r[m.product] || '').trim();
     var dt = parseDate(r[m.date]), qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1, val = parseNumber(r[m.value]);
     if (!item || !dt || isNaN(qty) || isNaN(val)) return null;
@@ -159,36 +160,57 @@
     return [order, norm(item), dt.toISOString().slice(0, 10), qty, val, kind].join('|');
   }
 
-  // m: { date, product, qty, value } e, opcionais, status (situação), sku e order (pedido).
-  // Devoluções entram com valor negativo (receita líquida); cancelamentos ficam fora do total.
-  function aggregate(rows, m, unitPrice) {
-    var byP = dict(), byW = dict(), used = 0, skipped = 0, from = null, to = null;
-    var returns = { rows: 0, units: 0, revenue: 0 }, canceled = { rows: 0, revenue: 0 };
-    var seen = dict(), duplicates = 0;
-    rows.forEach(function (r) {
+  function pedidoValido(r, m) {
+    var order = m.order >= 0 ? (r[m.order] || '').trim() : '';
+    return /[a-z0-9]/i.test(order) && !/^0+$/.test(order) ? order : '';
+  }
+
+  // Linhas de venda normalizadas, uma por linha válida do CSV (as inválidas ficam de fora).
+  // n: nº da linha de dados (1 = primeira); date/week: ISO; qty/value: com sinal (devolução
+  // negativa; cancelamento positivo, fora da receita); value: total da linha (com unitPrice,
+  // valor × quantidade); kind: venda, devolucao ou cancelamento; lineKey: dedupKey (null sem
+  // pedido válido). É a mesma regra usada por aggregate() e, no servidor, por bloco.
+  function normalizeRows(rows, m, unitPrice) {
+    var out = [];
+    rows.forEach(function (r, i) {
       var name = (r[m.product] || '').trim();
       var dt = parseDate(r[m.date]);
       var qty = m.qty >= 0 ? parseNumber(r[m.qty]) : 1;
       var val = parseNumber(r[m.value]);
-      if (!name || !dt || isNaN(qty) || isNaN(val)) { skipped++; return; }
-      var key = dedupKey(r, m);
-      if (key) { if (seen[key]) { duplicates++; return; } seen[key] = 1; }
-      var total = unitPrice ? val * qty : val;
-      var kind = classify(m.status >= 0 ? r[m.status] : '', qty, val);
-      if (kind === 'cancelamento') { canceled.rows++; canceled.revenue += Math.abs(total); return; }
-      if (kind === 'devolucao') {
-        qty = -Math.abs(qty); total = -Math.abs(total);
-        returns.rows++; returns.units -= qty; returns.revenue -= total;
-      }
+      if (!name || !dt || isNaN(qty) || isNaN(val)) return;
+      var status = m.status >= 0 ? (r[m.status] || '').trim() : '';
+      var kind = classify(status, qty, val), total = unitPrice ? val * qty : val;
+      var sku = skuValido(r, m), order = pedidoValido(r, m), date = dt.toISOString().slice(0, 10);
+      var lineKey = order ? [order, norm(sku || name), date, qty, val, kind].join('|') : null;
+      if (kind === 'cancelamento') { qty = Math.abs(qty); total = Math.abs(total); }
+      else if (kind === 'devolucao') { qty = -Math.abs(qty); total = -Math.abs(total); }
+      out.push({
+        n: i + 1, date: date, week: weekStart(dt), product: name, sku: sku || null, order: order || null,
+        qty: qty, value: total, kind: kind, rawStatus: status || null, lineKey: lineKey
+      });
+    });
+    return out;
+  }
+
+  // m: { date, product, qty, value } e, opcionais, status (situação), sku e order (pedido).
+  // Devoluções entram com valor negativo (receita líquida); cancelamentos ficam fora do total.
+  function aggregate(rows, m, unitPrice) {
+    var byP = dict(), byW = dict(), used = 0, from = null, to = null;
+    var returns = { rows: 0, units: 0, revenue: 0 }, canceled = { rows: 0, revenue: 0 };
+    var seen = dict(), duplicates = 0, recs = normalizeRows(rows, m, unitPrice);
+    recs.forEach(function (x) {
+      if (x.lineKey) { if (seen[x.lineKey]) { duplicates++; return; } seen[x.lineKey] = 1; }
+      if (x.kind === 'cancelamento') { canceled.rows++; canceled.revenue += x.value; return; }
+      if (x.kind === 'devolucao') { returns.rows++; returns.units -= x.qty; returns.revenue -= x.value; }
       used++;
-      var p = byP[name] || (byP[name] = { name: name, units: 0, revenue: 0, byWeek: dict() });
-      if (!p.sku && skuValido(r, m)) p.sku = skuValido(r, m);
-      p.units += qty; p.revenue += total;
-      var w = weekStart(dt), k = byW[w] || (byW[w] = { week: w, units: 0, revenue: 0 });
-      k.units += qty; k.revenue += total;
-      p.byWeek[w] = (p.byWeek[w] || 0) + total;
-      if (!from || dt < from) from = dt;
-      if (!to || dt > to) to = dt;
+      var p = byP[x.product] || (byP[x.product] = { name: x.product, units: 0, revenue: 0, byWeek: dict() });
+      if (!p.sku && x.sku) p.sku = x.sku;
+      p.units += x.qty; p.revenue += x.value;
+      var k = byW[x.week] || (byW[x.week] = { week: x.week, units: 0, revenue: 0 });
+      k.units += x.qty; k.revenue += x.value;
+      p.byWeek[x.week] = (p.byWeek[x.week] || 0) + x.value;
+      if (!from || x.date < from) from = x.date;
+      if (!to || x.date > to) to = x.date;
     });
     var products = Object.keys(byP).map(function (n) { return byP[n]; })
       .sort(function (a, b) { return b.revenue - a.revenue; });
@@ -196,9 +218,100 @@
     var total = products.reduce(function (s, p) { return s + p.revenue; }, 0);
     products.forEach(function (p) { p.share = total ? p.revenue / total : 0; });
     return {
-      products: products, weeks: weeks, total: total, used: used, skipped: skipped, duplicates: duplicates, returns: returns, canceled: canceled,
-      from: from && from.toISOString().slice(0, 10), to: to && to.toISOString().slice(0, 10)
+      products: products, weeks: weeks, total: total, used: used, skipped: rows.length - recs.length, duplicates: duplicates, returns: returns, canceled: canceled,
+      from: from, to: to
     };
+  }
+
+  // ---- Envio em blocos: esquema gardd-chunked-sha256-v1 (revisão 2.1, seção 1.3) ----
+  // O tamanho mínimo do bloco faz parte do esquema: mudá-lo exige um novo hash_scheme.
+  var CHUNK = { scheme: 'gardd-chunked-sha256-v1', min: 524288, max: 2097152 };
+
+  function bytesOf(b) { return b instanceof Uint8Array ? b : new Uint8Array(b); }
+
+  // Fronteiras sobre os bytes originais: o bloco começa no byte 0 ou logo após a fronteira
+  // anterior e termina no primeiro LF (0x0A) fora de aspas na posição >= início + CHUNK.min,
+  // ou no fim do arquivo. Aspas escapadas ("") alternam duas vezes, então o estado não muda.
+  // Bloco que passaria de CHUNK.max: invalid_chunk.
+  function scanChunks(bytes) {
+    var n = bytes.length, chunks = [], start = 0, q = false;
+    for (var i = 0; i < n; i++) {
+      if (i - start >= CHUNK.max) return { error: 'invalid_chunk', offset: start };
+      var b = bytes[i];
+      if (b === 0x22) q = !q;
+      else if (b === 0x0A && !q && i >= start + CHUNK.min) {
+        chunks.push({ seq: chunks.length, offset: start, length: i + 1 - start });
+        start = i + 1;
+      }
+    }
+    var open = start < n;
+    if (open) chunks.push({ seq: chunks.length, offset: start, length: n - start });
+    return { chunks: chunks, open: open };
+  }
+  function chunkBoundaries(bytes) {
+    var r = scanChunks(bytesOf(bytes));
+    return r.error ? { error: r.error, offset: r.offset } : { chunks: r.chunks };
+  }
+
+  // Confere, só com os bytes recebidos, se o bloco respeita a fronteira canônica.
+  function verifyChunk(bytes, isLast) {
+    var r = scanChunks(bytesOf(bytes));
+    return !r.error && r.chunks.length === 1 && (isLast || !r.open);
+  }
+
+  function subtle() {
+    var c = typeof crypto !== 'undefined' ? crypto : (typeof require === 'function' ? require('crypto').webcrypto : null);
+    if (!c || !c.subtle) throw new Error('crypto.subtle indisponível');
+    return c.subtle;
+  }
+  function hex(u8) {
+    var s = '';
+    for (var i = 0; i < u8.length; i++) s += (u8[i] < 16 ? '0' : '') + u8[i].toString(16);
+    return s;
+  }
+  function digest(bytes) {
+    return subtle().digest('SHA-256', bytes).then(function (d) { return new Uint8Array(d); });
+  }
+  function sha256Hex(bytes) { return digest(bytesOf(bytes)).then(hex); }
+
+  // H0 = SHA-256(UTF-8("gardd-chunked-sha256-v1:" + tamanho)); H(i+1) = SHA-256(H(i) ‖ SHA-256(bloco_i)),
+  // com digests binários de 32 bytes. Hex só na saída. Promise de { scheme, size, sha256, chunks }
+  // (cada bloco com sha256 e chain) ou { error: 'invalid_chunk' }.
+  function hashChain(bytes) {
+    bytes = bytesOf(bytes);
+    var b = chunkBoundaries(bytes);
+    if (b.error) return Promise.resolve(b);
+    var out = [], p = digest(new TextEncoder().encode(CHUNK.scheme + ':' + bytes.length));
+    b.chunks.forEach(function (c) {
+      p = p.then(function (h) {
+        return digest(bytes.subarray(c.offset, c.offset + c.length)).then(function (d) {
+          var cat = new Uint8Array(64);
+          cat.set(h, 0); cat.set(d, 32);
+          return digest(cat).then(function (next) {
+            out.push({ seq: c.seq, offset: c.offset, length: c.length, sha256: hex(d), chain: hex(next) });
+            return next;
+          });
+        });
+      });
+    });
+    return p.then(function (h) { return { scheme: CHUNK.scheme, size: bytes.length, sha256: hex(h), chunks: out }; });
+  }
+
+  // Decodifica um bloco com a mesma regra de decode() para o arquivo inteiro. encoding é o
+  // estado do arquivo: 'ascii' (até o 1º byte não ASCII), 'utf-8' ou 'windows-1252' (fixado).
+  // Se um bloco exigir windows-1252 depois de outro já lido como UTF-8 com acentos, devolve
+  // encoding_restart_required: o envio recomeça do bloco 0 com windows-1252 fixado.
+  function decodeChunk(bytes, encoding, first) {
+    bytes = bytesOf(bytes);
+    encoding = encoding || 'ascii';
+    if (encoding === 'windows-1252') return { text: new TextDecoder('windows-1252').decode(bytes), encoding: encoding };
+    var ascii = true;
+    for (var i = 0; i < bytes.length; i++) if (bytes[i] > 0x7F) { ascii = false; break; }
+    var text = new TextDecoder('utf-8', { ignoreBOM: !first }).decode(bytes);
+    if (ascii) return { text: text, encoding: encoding };
+    if (text.indexOf('\uFFFD') < 0) return { text: text, encoding: 'utf-8' };
+    if (encoding === 'ascii') return { text: new TextDecoder('windows-1252').decode(bytes), encoding: 'windows-1252' };
+    return { error: 'encoding_restart_required', restartFrom: 0, encoding: 'windows-1252' };
   }
 
   // Converte os valores dos seletores de colunas (texto) no mapeamento de aggregate.
@@ -481,8 +594,11 @@
     recomendar: recomendar, relatorio: relatorio, serieSemanal: serieSemanal,
     ANO_MIN: ANO_MIN, ANO_MAX: ANO_MAX, MAX_SEMANAS: MAX_SEMANAS,
     LIMITES: LIMITES, erroTamanho: erroTamanho, erroLinhas: erroLinhas,
-    columnMap: columnMap, resumoVendas: resumoVendas
+    columnMap: columnMap, resumoVendas: resumoVendas,
+    normalizeRows: normalizeRows, CHUNK: CHUNK, chunkBoundaries: chunkBoundaries, verifyChunk: verifyChunk,
+    hashChain: hashChain, sha256Hex: sha256Hex, decodeChunk: decodeChunk
   };
+  // Node: module.exports. Navegador e Deno (módulo ES, onde this é undefined): globalThis.GarddCore.
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.GarddCore = api;
-})(this);
+})(typeof globalThis !== 'undefined' ? globalThis : this);

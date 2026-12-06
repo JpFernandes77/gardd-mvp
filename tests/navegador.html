@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- Teste do núcleo no navegador. Sirva a raiz do repositório (ex.: python3 -m http.server 8765)
+     e abra http://127.0.0.1:8765/tests/navegador.html. O título vira OK ou FALHOU. -->
+<html lang="pt-BR">
+<meta charset="utf-8">
+<title>rodando</title>
+<pre id="out">rodando…</pre>
+<script src="../gardd-core.js"></script>
+<script src="blocos.js"></script>
+<script>
+  var ok = 0, falhas = [], out = document.getElementById('out');
+  function t(nome, a, b) { JSON.stringify(a) === JSON.stringify(b) ? ok++ : falhas.push(nome); }
+  function ler(f) { return fetch('../' + f).then(function (r) { return r.arrayBuffer(); }).then(function (b) { return new Uint8Array(b); }); }
+  t('window.GarddCore', typeof window.GarddCore === 'object' && window.GarddCore === globalThis.GarddCore, true);
+  fetch('vetores-blocos.json').then(function (r) { return r.json(); })
+    .then(function (v) { return GarddBlocos.rodar(t, v, ler); })
+    .then(function () {
+      out.textContent = ok + ' ok, ' + falhas.length + ' falhas\n' + falhas.join('\n');
+      document.title = falhas.length ? 'FALHOU' : 'OK';
+    }, function (e) { out.textContent = 'ERRO ' + e; document.title = 'FALHOU'; });
+</script>
+</html>

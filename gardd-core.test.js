@@ -315,5 +315,8 @@ t('exemplo: Bolinha 3 Estrelas é podar', vac['Bolinha 3 Estrelas'], 'podar');
 t('exemplo: série semanal da raquete soma a receita', Math.round(C.serieSemanal(va, vs, 'Raquete Pro Carbono').reduce((x, w) => x + w.revenue, 0) * 100) / 100,
   Math.round(va.products.filter(p => p.name === 'Raquete Pro Carbono')[0].revenue * 100) / 100);
 
-console.log(ok + ' ok, ' + bad + ' falhas');
-process.exit(bad ? 1 : 0);
+// Etapa 1.3: normalizeRows, blocos, hash encadeado e codificação (suíte comum a Node, Deno e navegador)
+const B = require('./tests/blocos.js');
+B.rodar(t, require('./tests/vetores-blocos.json'), f => Promise.resolve(new Uint8Array(fs.readFileSync(path.join(__dirname, f)))))
+  .then(() => { console.log(ok + ' ok, ' + bad + ' falhas'); process.exit(bad ? 1 : 0); },
+    e => { console.log('ERRO', e); process.exit(1); });
