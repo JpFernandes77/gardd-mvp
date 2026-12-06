@@ -19,3 +19,44 @@ jobs:
           node-version: 20
       - name: Rodar testes
         run: node gardd-core.test.js
+
+  database:
+    name: Banco local (Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Validar nomes das migrations
+        run: |
+          shopt -s nullglob
+          bad=0
+          for f in supabase/migrations/*; do
+            n=$(basename "$f")
+            [ "$n" = ".gitkeep" ] && continue
+            if ! [[ "$n" =~ ^[0-9]{14}_[a-z0-9_]+\.sql$ ]]; then
+              echo "::error file=$f::Nome inválido (esperado AAAAMMDDHHMMSS_nome.sql)"; bad=1
+            fi
+          done
+          exit $bad
+      - name: Instalar Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.122.1
+      - name: Iniciar PostgreSQL local
+        run: supabase db start
+      - name: Aplicar migrations do zero (db reset)
+        run: |
+          shopt -s nullglob
+          files=(supabase/migrations/*.sql)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "Nenhuma migration ainda; db reset pulado."
+          else
+            supabase db reset
+            supabase db lint --local --level warning --fail-on error
+          fi
+      - name: Testes do banco (pgTAP)
+        run: supabase test db
+      - name: Parar o banco
+        if: always()
+        run: supabase stop --no-backup
