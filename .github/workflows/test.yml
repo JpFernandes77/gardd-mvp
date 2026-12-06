@@ -20,6 +20,23 @@ jobs:
       - name: Rodar testes
         run: node gardd-core.test.js
 
+  deno:
+    name: Núcleo no Deno
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Instalar Deno 2.1.4 (mesma versão do Edge Runtime local)
+        run: |
+          set -euo pipefail
+          base=https://github.com/denoland/deno/releases/download/v2.1.4
+          curl -fsSLO "$base/deno-x86_64-unknown-linux-gnu.zip"
+          echo "54a81939cccb2af114c4d0a68a554cf4a04b1f08728e70f663f83781de19d785  deno-x86_64-unknown-linux-gnu.zip" | sha256sum -c -
+          unzip -q deno-x86_64-unknown-linux-gnu.zip -d "$HOME/.deno-bin"
+          echo "$HOME/.deno-bin" >> "$GITHUB_PATH"
+      - name: Rodar testes no Deno
+        run: deno test --allow-read tests/
+
   database:
     name: Banco local (Supabase)
     runs-on: ubuntu-latest
