@@ -44,8 +44,9 @@ select is_empty($$
    where n.nspname in ('public','app')
      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
      and has_function_privilege('authenticated', p.oid, 'execute')
-     and p.oid not in ('app.is_member(uuid)'::regprocedure, 'app.has_role(uuid,text[])'::regprocedure) $$,
-  'authenticated só executa app.is_member e app.has_role (usadas nas políticas)');
+     and p.oid not in ('app.is_member(uuid)'::regprocedure, 'app.has_role(uuid,text[])'::regprocedure,
+                       'app.order_status(numeric,numeric,bigint,bigint)'::regprocedure) $$,
+  'authenticated só executa app.is_member, app.has_role (políticas) e app.order_status (view de pedidos)');
 
 select ok(not has_function_privilege('authenticated', 'app.issue_invitation(uuid,text,uuid,text,text,text,interval)', 'execute')
       and not has_function_privilege('authenticated', 'app.claim_invitation(text,text)', 'execute')
