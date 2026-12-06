@@ -1,0 +1,87 @@
+-- Fixtures dos testes pgTAP (incluído com \ir). Tudo é criado dentro da transação de cada
+-- arquivo de teste e desfeito no rollback final: nada fica no banco.
+create extension if not exists pgtap with schema extensions;
+
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+
+-- ids nomeados, para usar dentro das strings de throws_ok/is_empty
+create table tests.ids (name text primary key, id uuid not null);
+grant select on tests.ids to anon, authenticated;
+
+create function tests.id(p_name text) returns uuid
+language sql stable set search_path = '' as $$
+  select i.id from tests.ids i where i.name = p_name;
+$$;
+
+create function tests.remember(p_name text, p_id uuid) returns uuid
+language sql set search_path = '' as $$
+  insert into tests.ids (name, id) values (p_name, p_id)
+  on conflict (name) do update set id = excluded.id returning id;
+$$;
+
+-- usuário fictício no Auth local; e-mail confirmado por padrão
+create function tests.create_user(p_name text, p_email text, p_confirmed boolean default true) returns uuid
+language plpgsql set search_path = '' as $$
+declare v_id uuid := gen_random_uuid();
+begin
+  insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at,
+                          raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values (v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', lower(p_email),
+          case when p_confirmed then now() end, '{}'::jsonb, '{}'::jsonb, now(), now());
+  return tests.remember(p_name, v_id);
+end $$;
+
+-- organização criada direto pelo dono do banco (atalho de fixture; o fluxo real é por convite)
+create function tests.create_org(p_name text, p_owner uuid) returns uuid
+language plpgsql set search_path = '' as $$
+declare v_id uuid;
+begin
+  insert into public.organizations (name, created_by) values (p_name, p_owner) returning id into v_id;
+  insert into public.organization_members (organization_id, user_id, role) values (v_id, p_owner, 'owner');
+  return tests.remember(p_name, v_id);
+end $$;
+
+create function tests.add_member(p_org uuid, p_user uuid, p_role text) returns void
+language sql set search_path = '' as $$
+  insert into public.organization_members (organization_id, user_id, role) values (p_org, p_user, p_role);
+$$;
+
+create function tests.token_hash(p_token text) returns text
+language sql immutable set search_path = '' as $$
+  select encode(pg_catalog.sha256(convert_to(p_token, 'UTF8')), 'hex');
+$$;
+
+-- Só as claims do JWT (auth.uid()), mantendo o papel atual. Simula a chamada que, a partir da
+-- migration 012, chegará pelos wrappers public.*.
+create function tests.set_claims(p_user uuid) returns void
+language sql set search_path = '' as $$
+  select set_config('request.jwt.claims',
+                    case when p_user is null then '' else
+                      json_build_object('sub', p_user, 'role', 'authenticated')::text end, true);
+$$;
+
+-- Passa a agir como o usuário pela API (papel authenticated + claims)
+create function tests.authenticate_as(p_name text) returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform tests.set_claims(tests.id(p_name));
+  perform set_config('role', 'authenticated', true);
+end $$;
+
+create function tests.as_anon() returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  perform set_config('role', 'anon', true);
+end $$;
+
+-- volta a ser o dono do banco (postgres), sem claims
+create function tests.as_postgres() returns void
+language plpgsql set search_path = '' as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('role', 'postgres', true);
+end $$;
+
+grant execute on all functions in schema tests to anon, authenticated;
