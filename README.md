@@ -115,6 +115,7 @@ Esses passos serão construídos com os primeiros lojistas, independentemente do
 - `exemplos/`: CSVs fictícios para testar
 - `assets/`: ícone da marca
 - `.github/workflows/`: publicação no GitHub Pages e testes automáticos
+- `supabase/`: ambiente local do backend em preparação (Supabase CLI, testes do banco); veja `supabase/README.md`
 
 ## Sobre os dados
 
