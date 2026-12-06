@@ -129,6 +129,10 @@ Código publicado para avaliação do Hack Brasil 2026. Todos os direitos reserv
 
 O `gardd-core.js` também roda no Deno e ganhou `normalizeRows`, `chunkBoundaries`, `verifyChunk`, `hashChain` (`gardd-chunked-sha256-v1`) e `decodeChunk`, que serão usados no envio em blocos. O frontend não mudou. Testes, paridade e benchmark estão em `tests/README.md`.
 
+## Importação de vendas no servidor (Etapa 1.4)
+
+A Edge Function `import-sales` recebe o CSV em blocos, reprocessa com o mesmo `gardd-core.js` e grava as vendas no Supabase. O frontend ainda não a usa. O contrato está em `supabase/functions/import-sales/README.md` e os resultados em `supabase/README.md`.
+
 ## Autor
 
 João Fernandes, criador do Gardd. LinkedIn: (https://www.linkedin.com/in/joaopedrofernandes7/)
