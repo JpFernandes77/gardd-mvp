@@ -159,7 +159,9 @@ begin
      and not exists (select 1 from public.sales_items i where i.store_id = p.store_id and i.product_id = p.id);
   update public.sales_orders o set order_date = x.m
     from (select i.order_id, min(i.sale_date) m from public.sales_items i
-           where i.store_id = v_store and i.sale_date between coalesce(o_from, '2000-01-01') and coalesce(o_to, '2100-12-31')
+           where i.store_id = v_store
+             and i.order_id in (select h.order_id from public.sales_item_history h
+                                 where h.store_id = v_store and h.import_id in (p_import, v_log))
            group by i.order_id) x
    where o.store_id = v_store and o.id = x.order_id and o.order_date <> x.m;
 end $$;
@@ -222,13 +224,14 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('store-import:' || v_store::text, 0));
   select * into v_imp from public.imports where id = p_import for update;
   v_org := v_imp.organization_id;
+  -- uploaded_by fica nulo quando o autor é excluído: aí só owner/admin seguem
+  if not app.member_has_role(p_actor, v_org, array['owner','admin','analyst'])
+     or not (coalesce(v_imp.uploaded_by = p_actor, false) or app.member_has_role(p_actor, v_org, array['owner','admin'])) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
   if v_imp.status = 'completed' then return app.import_summary(p_import); end if;              -- idempotente
   if v_imp.kind <> 'sales' or v_imp.status not in ('staged','awaiting_decision') then
     raise exception 'invalid_state' using errcode = '55000';
-  end if;
-  if not app.member_has_role(p_actor, v_org, array['owner','admin','analyst'])
-     or not (v_imp.uploaded_by = p_actor or app.member_has_role(p_actor, v_org, array['owner','admin'])) then
-    raise exception 'forbidden' using errcode = '42501';
   end if;
   if p_overlap_decision = 'replace_period' and not app.member_has_role(p_actor, v_org, array['owner','admin']) then
     raise exception 'forbidden' using errcode = '42501';
@@ -244,7 +247,7 @@ begin
        or v_old.file_sha256 <> v_imp.file_sha256 then
       raise exception 'invalid_replacement' using errcode = '22023';
     end if;
-    if not (app.member_has_role(p_actor, v_org, array['owner','admin']) or v_old.uploaded_by = p_actor) then
+    if not (app.member_has_role(p_actor, v_org, array['owner','admin']) or coalesce(v_old.uploaded_by = p_actor, false)) then
       raise exception 'forbidden' using errcode = '42501';
     end if;
     if exists (select 1 from public.imports x where x.store_id = v_store and x.kind = 'sales'
@@ -304,7 +307,7 @@ begin
   analyze app.import_work_rows;
 
   update app.import_work_rows t set dup = true
-    from (select n, row_number() over (partition by order_key, item_key, d, rq, ra, k order by n) rn
+    from (select n, row_number() over (partition by order_key, item_key, d, rq, ra, a, k order by n) rn
             from app.import_work_rows where import_id = p_import and order_key is not null) x
    where t.import_id = p_import and x.n = t.n and x.rn > 1;
   update app.import_work_rows t set occ = x.occ, occn = x.occn
@@ -421,17 +424,17 @@ begin
          i.kind, t.k, i.raw_status, t.st, i.item_key, t.item_key, to_jsonb(i.*), p_actor
     from app.import_work_rows t join public.sales_items i on i.id = t.item_id
    where t.import_id = p_import and t.action in ('match','match_by_name')
-     and (i.sale_date, i.product_id, i.quantity, i.unit_price, i.amount, i.kind, i.raw_status, i.item_key)
-         is distinct from (t.d, t.product_id, t.q, t.up, t.a, t.k, t.st, t.item_key);
+     and (i.sale_date, i.product_id, i.quantity, i.unit_price, i.amount, i.kind, i.raw_status, i.item_key, i.name_key)
+         is distinct from (t.d, t.product_id, t.q, t.up, t.a, t.k, t.st, t.item_key, t.name_key);
 
   update public.sales_items i
-     set sale_date = t.d, week_start = t.w, product_id = t.product_id, item_key = t.item_key, occurrence = t.occ,
+     set sale_date = t.d, week_start = t.w, product_id = t.product_id, item_key = t.item_key, name_key = t.name_key, occurrence = t.occ,
          name_occurrence = t.occn, quantity = t.q, unit_price = t.up, amount = t.a, kind = t.k, raw_status = t.st,
          last_import_id = p_import
     from app.import_work_rows t
    where t.import_id = p_import and i.id = t.item_id and t.action in ('match','match_by_name')
-     and (i.sale_date, i.product_id, i.quantity, i.unit_price, i.amount, i.kind, i.raw_status, i.item_key)
-         is distinct from (t.d, t.product_id, t.q, t.up, t.a, t.k, t.st, t.item_key);
+     and (i.sale_date, i.product_id, i.quantity, i.unit_price, i.amount, i.kind, i.raw_status, i.item_key, i.name_key)
+         is distinct from (t.d, t.product_id, t.q, t.up, t.a, t.k, t.st, t.item_key, t.name_key);
   get diagnostics v_upd = row_count;
   select count(*) into v_reid from public.sales_item_history h
    where h.store_id = v_store and h.import_id = p_import and h.change_type = 'reidentified';
@@ -464,11 +467,11 @@ begin
      set status = 'completed', finished_at = now(), overlap_decision = p_overlap_decision,
          replaces_import_id = p_replace_import_id, overlap_rows = v_overlap,
          rows_duplicate = (select count(*) from app.import_work_rows where import_id = p_import and dup) + v_same,
-         rows_returns = (select count(*) from app.import_work_rows where import_id = p_import and not dup and k = 'return'),
-         rows_canceled = (select count(*) from app.import_work_rows where import_id = p_import and not dup and k = 'canceled'),
+         rows_returns = (select count(*) from app.import_work_rows where import_id = p_import and not dup and action <> 'ambiguous' and k = 'return'),
+         rows_canceled = (select count(*) from app.import_work_rows where import_id = p_import and not dup and action <> 'ambiguous' and k = 'canceled'),
          rows_inserted = v_ins, rows_updated = v_upd, rows_reidentified = v_reid, rows_ambiguous = v_amb,
          rows_deleted = v_del,
-         total_amount = (select coalesce(sum(a), 0) from app.import_work_rows where import_id = p_import and not dup and k in ('sale','return'))
+         total_amount = (select coalesce(sum(a), 0) from app.import_work_rows where import_id = p_import and not dup and action <> 'ambiguous' and k in ('sale','return'))
    where id = p_import;
   delete from app.import_staging_rows where import_id = p_import;
   delete from app.import_chunks where import_id = p_import;
@@ -489,11 +492,11 @@ begin
   if v_store is null then raise exception 'not_found' using errcode = 'P0002'; end if;
   perform pg_advisory_xact_lock(hashtextextended('store-import:' || v_store::text, 0));
   select * into v_imp from public.imports where id = p_import for update;
-  if v_imp.status = 'rolled_back' then return app.import_summary(p_import); end if;            -- idempotente
-  if v_imp.status <> 'completed' then raise exception 'invalid_state' using errcode = '55000'; end if;
   if not app.member_has_role(p_actor, v_imp.organization_id, array['owner','admin']) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
+  if v_imp.status = 'rolled_back' then return app.import_summary(p_import); end if;            -- idempotente
+  if v_imp.status <> 'completed' then raise exception 'invalid_state' using errcode = '55000'; end if;
   if exists (select 1 from public.imports x where x.store_id = v_store and x.kind = v_imp.kind
                and x.status = 'completed' and x.finished_at > v_imp.finished_at) then
     raise exception 'correction_not_latest' using errcode = 'P0001';
@@ -511,8 +514,9 @@ language plpgsql security definer set search_path = '' as $$
 declare v_imp public.imports;
 begin
   select * into v_imp from public.imports where id = p_import for update;
-  if not found or not (v_imp.uploaded_by = p_actor
-                       or app.member_has_role(p_actor, v_imp.organization_id, array['owner','admin'])) then
+  if not found or not app.member_has_role(p_actor, v_imp.organization_id, array['owner','admin','analyst'])
+     or not (coalesce(v_imp.uploaded_by = p_actor, false)
+             or app.member_has_role(p_actor, v_imp.organization_id, array['owner','admin'])) then
     raise exception 'forbidden' using errcode = '42501';
   end if;
   return app.fail_import(p_import, 'canceled_by_user');

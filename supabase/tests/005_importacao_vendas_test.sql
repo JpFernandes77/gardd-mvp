@@ -1,7 +1,7 @@
 -- Etapa 1.4: importações, produtos e vendas — RLS, privilégios, FKs compostas, commit atômico e rollback.
 begin;
 \ir _helpers.psql
-select plan(60);
+select plan(70);
 
 select tests.create_user('dona', 'dona@loja-um.test');
 select tests.create_user('gerente', 'gerente@loja-um.test');
@@ -63,6 +63,8 @@ select is_empty($$ select 1 from app.import_staging_rows where import_id = tests
                 'staging, blocos e tabelas de trabalho ficam vazios depois do commit');
 select is((app.commit_sales_import(tests.id('analista'), tests.id('imp1')))->>'rows_inserted', '6', 'commit repetido é idempotente');
 select is((select count(*) from public.sales_items where store_id = tests.id('loja1')), 6::bigint, 'e não duplica');
+select throws_ok($$ select app.commit_sales_import(tests.id('dono2'), tests.id('imp1')) $$, '42501', 'forbidden',
+                 'commit repetido não devolve o resumo a outra organização');
 
 -- 2. order_status (função pura)
 select is(app.order_status(2, 0, 0, 1), 'sale', 'order_status: venda');
@@ -156,6 +158,51 @@ select is((app.rollback_import(tests.id('dona'), tests.id('imp1')))->>'status', 
 select is((select count(*) || '/' || (select count(*) from public.sales_orders where store_id = tests.id('loja1')) || '/' ||
                   (select count(*) from public.products where store_id = tests.id('loja1')) from public.sales_items where store_id = tests.id('loja1')),
           '0/0/0', 'itens, pedidos e produtos da importação removidos');
+
+select throws_ok($$ select app.rollback_import(tests.id('dono2'), tests.id('imp1')) $$, '42501', 'forbidden',
+                 'rollback repetido não devolve o resumo a outra organização');
+
+-- 7. Autor excluído ou sem acesso
+select tests.create_user('ana2', 'ana@loja-dois.test');
+select tests.create_user('ana3', 'bia@loja-dois.test');
+select tests.add_member(tests.id('org2'), tests.id('ana2'), 'analyst');
+select tests.add_member(tests.id('org2'), tests.id('ana3'), 'analyst');
+select tests.stage('orfa', 'ana2', 'loja2', jsonb_build_array(tests.linha(1, '2026-09-01', 'Lápis', 'LAP-1', '900', 1, 5)));
+update public.imports set uploaded_by = null where id = tests.id('orfa');
+select throws_ok($$ select app.commit_sales_import(tests.id('ana3'), tests.id('orfa')) $$, '42501', 'forbidden',
+                 'importação sem autor: outro analyst não grava');
+select throws_ok($$ select app.cancel_import(tests.id('ana3'), tests.id('orfa')) $$, '42501', 'forbidden', 'nem cancela');
+select app.cancel_import(tests.id('dono2'), tests.id('orfa'));
+select tests.stage('ex', 'ana2', 'loja2', jsonb_build_array(tests.linha(1, '2026-09-01', 'Lápis', 'LAP-1', '901', 1, 5)));
+delete from public.organization_members where user_id = tests.id('ana2');
+select throws_ok($$ select app.cancel_import(tests.id('ana2'), tests.id('ex')) $$, '42501', 'forbidden',
+                 'autor que perdeu o acesso não cancela o envio');
+select app.cancel_import(tests.id('dono2'), tests.id('ex'));
+
+-- 8. Renomeação, ambiguidade, preço unitário arredondado e data do pedido no rollback
+select tests.stage('r1', 'dono2', 'loja2', jsonb_build_array(
+  tests.linha(1, '2026-10-01', 'Camisa Azul', 'CA-1', '200', 1, 50),
+  tests.linha(2, '2026-10-01', 'Meia', 'M-1', '300', 1, 10),
+  tests.linha(3, '2026-10-01', 'Meia', 'M-2', '300', 1, 12),
+  tests.linha(4, '2026-10-01', 'Fita', 'F-1', '500', 1000, 10001) || '{"ra": 10.00}',
+  tests.linha(5, '2026-10-01', 'Fita', 'F-1', '500', 1000, 10004) || '{"ra": 10.00}',
+  tests.linha(6, '2026-10-10', 'Cinto', 'CI-1', '400', 1, 20)));
+select is((app.commit_sales_import(tests.id('dono2'), tests.id('r1')))->>'rows_inserted', '6',
+          'mesmo preço unitário arredondado com totais diferentes não é duplicata');
+select tests.stage('r2', 'dono2', 'loja2', jsonb_build_array(tests.linha(1, '2026-10-01', 'Camisa Azul Marinho', 'CA-1', '200', 1, 50)));
+select app.commit_sales_import(tests.id('dono2'), tests.id('r2'));
+select tests.stage('r3', 'dono2', 'loja2', jsonb_build_array(
+  tests.linha(1, '2026-10-01', 'Camisa Azul Marinho', null, '200', 1, 50),
+  tests.linha(2, '2026-10-01', 'Meia', null, '300', 1, 10)));
+select is((app.commit_sales_import(tests.id('dono2'), tests.id('r3')))->>'rows_ambiguous', '1', 'linha ambígua não é gravada');
+select is((select total_amount from public.imports where id = tests.id('r3')), 50.00, 'e fica fora da receita do resumo');
+select is((select count(*) from public.sales_items where store_id = tests.id('loja2') and order_key = '200'), 1::bigint,
+          'produto renomeado: a exportação sem SKU casa pelo nome novo e não duplica');
+select tests.stage('r4', 'dono2', 'loja2', jsonb_build_array(tests.linha(1, '2026-10-05', 'Bolsa', 'BO-1', '400', 1, 80)));
+select app.commit_sales_import(tests.id('dono2'), tests.id('r4'));
+select app.rollback_import(tests.id('dono2'), tests.id('r4'));
+select is((select order_date from public.sales_orders where store_id = tests.id('loja2') and order_key = '400'), '2026-10-10'::date,
+          'rollback devolve o pedido à data do item que restou');
 
 select * from finish();
 rollback;
