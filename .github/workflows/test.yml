@@ -102,10 +102,16 @@ jobs:
       - name: Servir a função
         run: |
           nohup supabase functions serve > serve.log 2>&1 &
-          for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:54321/functions/v1/import-sales/status || true)
-            [ "$code" = "401" ] && exit 0
+          # O runtime iniciado pelo "supabase start" já responde 401; só vale depois que o
+          # "functions serve" o reinicia e a API e o Auth voltam a responder.
+          ok=0
+          for i in $(seq 1 90); do
             sleep 2
+            grep -q 'Serving functions' serve.log || continue
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:54321/functions/v1/import-sales/status || true)
+            auth=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:54321/auth/v1/health || true)
+            if [ "$code" = "401" ] && [ "$auth" != "000" ] && [ "$auth" -lt 500 ]; then ok=$((ok+1)); else ok=0; fi
+            [ "$ok" -ge 3 ] && exit 0
           done
           cat serve.log; exit 1
       - name: Testes de integração (só chaves de demonstração do ambiente local)
