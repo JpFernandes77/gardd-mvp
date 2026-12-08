@@ -502,6 +502,10 @@ begin
     raise exception 'correction_not_latest' using errcode = 'P0001';
   end if;
   if v_imp.kind <> 'sales' then raise exception 'unsupported_kind' using errcode = '0A000'; end if;
+  -- Desfazer uma correção de mapeamento apagaria as vendas corrigidas sem trazer de volta as originais.
+  if v_imp.replaces_import_id is not null then
+    raise exception 'correction_rollback_blocked' using errcode = 'P0001';
+  end if;
   perform app.undo_sales_import(p_actor, p_import, null, 'deleted_by_rollback');
   update public.imports set status = 'rolled_back', finished_at = now() where id = p_import;
   perform app.audit(p_actor, v_imp.organization_id, 'import_rolled_back', jsonb_build_object('import_id', p_import));

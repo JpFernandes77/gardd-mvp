@@ -209,7 +209,7 @@ e 1.6, por isso o pipeline e a API de vendas entram como arquivos próprios (010
 |---|---|
 | `supabase db reset` | 9 migrations e seed aplicados sem erro |
 | `supabase db lint --local --level warning` | nenhum erro |
-| `supabase test db` | 6 arquivos, 233 testes, todos passando |
+| `supabase test db` | 6 arquivos, 235 testes, todos passando |
 | `node gardd-core.test.js` | 294 ok, 0 falhas |
 | `deno test --allow-read tests/ supabase/functions/tests/staging_test.js` | 7 testes ok |
 | `deno test -A supabase/functions/tests/import_sales_test.js` | 16 testes ok |
@@ -236,6 +236,10 @@ R$ 26.986,30, igual ao `aggregate()` do preview, inclusive a receita por produto
 - **Quantidade zero:** o preview conta a linha; o servidor a ignora (o banco exige quantidade diferente de zero).
 - **Produtos por nome depois da reidentificação:** o produto antigo sem SKU fica sem vendas até existir a
   fusão de produtos.
+- **Rollback de correção de mapeamento:** bloqueado no banco (`correction_rollback_blocked`), porque apagaria
+  as vendas corrigidas sem restaurar as originais. Para corrigir de novo, faz-se uma nova importação.
+  **Roadmap:** restaurar as vendas da importação original ao desfazer uma correção (marcar como
+  substituídas, sem apagar).
 - **Nada foi executado em banco remoto.** O `alter role service_role set statement_timeout` e o FORCE RLS
   precisam ser conferidos no projeto hospedado.
 

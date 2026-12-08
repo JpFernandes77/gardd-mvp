@@ -1,7 +1,7 @@
 -- Etapa 1.4: importações, produtos e vendas — RLS, privilégios, FKs compostas, commit atômico e rollback.
 begin;
 \ir _helpers.psql
-select plan(70);
+select plan(72);
 
 select tests.create_user('dona', 'dona@loja-um.test');
 select tests.create_user('gerente', 'gerente@loja-um.test');
@@ -203,6 +203,24 @@ select app.commit_sales_import(tests.id('dono2'), tests.id('r4'));
 select app.rollback_import(tests.id('dono2'), tests.id('r4'));
 select is((select order_date from public.sales_orders where store_id = tests.id('loja2') and order_key = '400'), '2026-10-10'::date,
           'rollback devolve o pedido à data do item que restou');
+
+-- 9. Correção de mapeamento não pode ser desfeita
+select tests.stage('c1', 'dono2', 'loja2', jsonb_build_array(tests.linha(1, '2026-08-01', 'Régua', 'RG-1', '700', 2, 10)));
+select app.commit_sales_import(tests.id('dono2'), tests.id('c1'));
+create function tests.stage_same(p_name text, p_like text, p_rows jsonb) returns uuid language plpgsql set search_path = '' as $$
+declare v_id uuid; v_size integer := (select file_size from public.imports where id = tests.id(p_like));
+begin
+  v_id := app.start_import(tests.id('dono2'), tests.id('loja2'), 'sales', p_name || '.csv', v_size, '{"date":1,"product":3,"value":5}', true, '1.4.0', gen_random_uuid(), null);
+  perform app.stage_import_chunk(tests.id('dono2'), v_id, 0, 0, v_size, tests.token_hash(p_like), p_rows, jsonb_array_length(p_rows), 0, 'utf-8', ';', 7);
+  perform app.finalize_import_upload(tests.id('dono2'), v_id);
+  return tests.remember(p_name, v_id);
+end $$;
+select tests.stage_same('c2', 'c1', jsonb_build_array(tests.linha(1, '2026-08-01', 'Régua', 'RG-1', '700', 2, 20)));
+select app.commit_sales_import(tests.id('dono2'), tests.id('c2'), null, null, tests.id('c1'));
+select throws_ok($$ select app.rollback_import(tests.id('dono2'), tests.id('c2')) $$, 'P0001', 'correction_rollback_blocked',
+                 'rollback de uma correção de mapeamento é bloqueado no banco');
+select is((select sum(amount) from public.sales_items where store_id = tests.id('loja2') and order_key = '700'), 20.00,
+          'e as vendas corrigidas continuam na loja');
 
 select * from finish();
 rollback;

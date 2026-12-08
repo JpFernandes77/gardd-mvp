@@ -70,13 +70,15 @@ reprocessado no servidor com o mesmo `gardd-core.js` do navegador e gravado numa
 | 403 | `forbidden` |
 | 404 | `not_found` |
 | 405 | `method_not_allowed` |
-| 409 | `duplicate_file`, `import_in_progress`, `mapping_changed`, `overlap_requires_decision`, `overlap_changed`, `correction_not_latest`, `encoding_restart_required`, `invalid_state`, `core_version_mismatch`, `canceled_by_user`, `timeout` |
+| 409 | `duplicate_file`, `import_in_progress`, `mapping_changed`, `overlap_requires_decision`, `overlap_changed`, `correction_not_latest`, `correction_rollback_blocked`, `encoding_restart_required`, `invalid_state`, `core_version_mismatch`, `canceled_by_user`, `timeout` |
 | 413 | `file_too_large` (mais de 10 MB), `chunk_too_large` (mais de 2 MiB) |
 | 422 | `invalid_request`, `invalid_mapping`, `invalid_chunk`, `too_many_rows` (mais de 100.000), `no_valid_rows`, `hash_mismatch`, `invalid_decision`, `invalid_replacement`, `period_too_long`, `invalid_encoding` |
 | 500 | `internal` |
 
 `invalid_chunk` traz `next_seq` e `bytes_received`. `overlap_requires_decision` e `overlap_changed` trazem
-`overlap_rows`. `mapping_changed` traz `replace_candidate_id`. Uma importação que falhou no `finalize`
+`overlap_rows`. `mapping_changed` traz `replace_candidate_id`. `correction_rollback_blocked` (rollback de uma importação que
+corrigiu um mapeamento; o bloqueio é do banco) traz `message`: "Esta importação corrigiu um mapeamento e não pode
+ser desfeita. Para corrigir de novo, faça uma nova importação." Uma importação que falhou no `finalize`
 responde com o código em `error` e o resumo em `import`.
 
 ## Regras de gravação

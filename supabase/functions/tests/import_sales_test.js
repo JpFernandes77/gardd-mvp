@@ -305,6 +305,10 @@ Deno.test('correção de mapeamento: mesmo arquivo com outro mapeamento substitu
     [200, errado.id, 2, 2, 2, 130], 'corrigido sem duplicar');
   igual(resumo(await api('status', dona.token, { import_id: errado.id })).status, 'superseded', 'importação anterior substituída');
   igual((await itens(st)).map((i) => Number(i.unit_price)).sort(), [10, 50], 'preço unitário gravado');
+  const rb = await api('rollback', dona.token, { import_id: ok.body.import.id });
+  igual([rb.status, rb.body.error, rb.body.message, (await itens(st)).length, await total(st)],
+    [409, 'correction_rollback_blocked', 'Esta importação corrigiu um mapeamento e não pode ser desfeita. Para corrigir de novo, faça uma nova importação.', 2, 130],
+    'correção de mapeamento não pode ser desfeita');
   igual((await enviar(dona, st, b, { unitario: false })).status, 200, 'o mapeamento antigo deixa de contar como duplicado');
 });
 

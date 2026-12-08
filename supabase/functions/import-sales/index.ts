@@ -19,7 +19,7 @@ const STATUS: Record<string, number> = {
   invalid_request: 422, invalid_mapping: 422, invalid_chunk: 422, too_many_rows: 422, no_valid_rows: 422,
   hash_mismatch: 422, invalid_decision: 422, invalid_replacement: 422, period_too_long: 422, invalid_encoding: 422,
   duplicate_file: 409, import_in_progress: 409, mapping_changed: 409, overlap_requires_decision: 409,
-  overlap_changed: 409, correction_not_latest: 409, encoding_restart_required: 409, invalid_state: 409,
+  overlap_changed: 409, correction_not_latest: 409, correction_rollback_blocked: 409, encoding_restart_required: 409, invalid_state: 409,
   core_version_mismatch: 409, canceled_by_user: 409, timeout: 409, unsupported_kind: 422,
 };
 
@@ -64,7 +64,10 @@ async function rpc(name: string, args: Record<string, unknown>): Promise<any> {
   if (msg in STATUS) {
     const n = /^\d+$/.test(e.details ?? '') ? { overlap_rows: Number(e.details) } : {};
     const cand = msg === 'mapping_changed' && UUID.test(e.details ?? '') ? { replace_candidate_id: e.details } : {};
-    throw new Falha(msg, { ...n, ...cand });
+    const txt = msg === 'correction_rollback_blocked'
+      ? { message: 'Esta importação corrigiu um mapeamento e não pode ser desfeita. Para corrigir de novo, faça uma nova importação.' }
+      : {};
+    throw new Falha(msg, { ...n, ...cand, ...txt });
   }
   console.error('import-sales: erro de banco', name, e.code ?? r.status);   // sem mensagem nem dados
   throw new Falha('internal');
