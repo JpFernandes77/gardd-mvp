@@ -35,7 +35,7 @@ jobs:
           unzip -q deno-x86_64-unknown-linux-gnu.zip -d "$HOME/.deno-bin"
           echo "$HOME/.deno-bin" >> "$GITHUB_PATH"
       - name: Rodar testes no Deno
-        run: deno test --allow-read tests/
+        run: deno test --allow-read tests/ supabase/functions/tests/staging_test.js
 
   database:
     name: Banco local (Supabase)
@@ -75,5 +75,53 @@ jobs:
       - name: Testes do banco (pgTAP)
         run: supabase test db
       - name: Parar o banco
+        if: always()
+        run: supabase stop --no-backup
+
+  edge:
+    name: Edge Function import-sales (Supabase local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Instalar Deno 2.1.4
+        run: |
+          set -euo pipefail
+          base=https://github.com/denoland/deno/releases/download/v2.1.4
+          curl -fsSLO "$base/deno-x86_64-unknown-linux-gnu.zip"
+          echo "54a81939cccb2af114c4d0a68a554cf4a04b1f08728e70f663f83781de19d785  deno-x86_64-unknown-linux-gnu.zip" | sha256sum -c -
+          unzip -q deno-x86_64-unknown-linux-gnu.zip -d "$HOME/.deno-bin"
+          echo "$HOME/.deno-bin" >> "$GITHUB_PATH"
+      - name: Instalar Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.122.1
+      - name: Iniciar Supabase local (banco, API, Auth e Edge Runtime)
+        run: supabase start -x studio,imgproxy,storage-api,realtime,logflare,vector,supavisor,postgres-meta,mailpit
+      - name: Servir a função
+        run: |
+          nohup supabase functions serve > serve.log 2>&1 &
+          # O runtime iniciado pelo "supabase start" já responde 401; só vale depois que o
+          # "functions serve" o reinicia e a API e o Auth voltam a responder.
+          ok=0
+          for i in $(seq 1 90); do
+            sleep 2
+            grep -q 'Serving functions' serve.log || continue
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:54321/functions/v1/import-sales/status || true)
+            auth=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:54321/auth/v1/health || true)
+            if [ "$code" = "401" ] && [ "$auth" != "000" ] && [ "$auth" -lt 500 ]; then ok=$((ok+1)); else ok=0; fi
+            [ "$ok" -ge 3 ] && exit 0
+          done
+          cat serve.log; exit 1
+      - name: Testes de integração (só chaves de demonstração do ambiente local)
+        run: |
+          set -euo pipefail
+          export $(supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=' | tr -d '"')
+          deno test -A supabase/functions/tests/import_sales_test.js
+      - name: Log da função
+        if: failure()
+        run: cat serve.log || true
+      - name: Parar o Supabase
         if: always()
         run: supabase stop --no-backup

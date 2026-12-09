@@ -98,7 +98,9 @@
       ['12', 'xx', 'A1', 'Camiseta', '1', '10', '']], M, false);
     t('normalizeRows: a linha inválida fica de fora', n.map(function (x) { return x.n; }), [1, 2, 3, 4]);
     t('normalizeRows: venda', n[0], { n: 1, date: '2026-11-01', week: '2026-10-26', product: 'Camiseta', sku: 'A1', order: '10',
-      qty: 2, value: 100, kind: 'venda', rawStatus: 'Atendido', lineKey: '10|a1|2026-11-01|2|100|venda' });
+      qty: 2, value: 100, kind: 'venda', rawStatus: 'Atendido', lineKey: '10|a1|2026-11-01|2|100|venda', rawQty: 2, rawValue: 100 });
+    t('normalizeRows: rawQty e rawValue guardam o que veio no CSV', [n[1].rawQty, n[1].rawValue, n[2].rawQty, n[2].rawValue], [1, 50, 1, 30]);
+    t('núcleo: versão e norm exportados', [typeof C.VERSION, C.norm('Pé de MOLEQUE')], ['string', 'pe de moleque']);
     t('normalizeRows: devolução com sinal negativo', [n[1].qty, n[1].value, n[1].kind, n[1].lineKey], [-1, -50, 'devolucao', '10|a1|2026-11-01|1|50|devolucao']);
     t('normalizeRows: cancelamento positivo, SKU "-" ignorado', [n[2].qty, n[2].value, n[2].kind, n[2].sku, n[2].lineKey], [1, 30, 'cancelamento', null, '11|bone|2026-11-02|1|30|cancelamento']);
     t('normalizeRows: sem pedido não tem lineKey', [n[3].order, n[3].lineKey, n[3].rawStatus, n[3].sku], [null, null, null, null]);

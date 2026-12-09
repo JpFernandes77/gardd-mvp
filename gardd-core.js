@@ -169,7 +169,8 @@
   // n: nº da linha de dados (1 = primeira); date/week: ISO; qty/value: com sinal (devolução
   // negativa; cancelamento positivo, fora da receita); value: total da linha (com unitPrice,
   // valor × quantidade); kind: venda, devolucao ou cancelamento; lineKey: dedupKey (null sem
-  // pedido válido). É a mesma regra usada por aggregate() e, no servidor, por bloco.
+  // pedido válido); rawQty/rawValue: quantidade e valor como vieram no CSV (os do lineKey).
+  // É a mesma regra usada por aggregate() e, no servidor, por bloco.
   function normalizeRows(rows, m, unitPrice) {
     var out = [];
     rows.forEach(function (r, i) {
@@ -182,11 +183,12 @@
       var kind = classify(status, qty, val), total = unitPrice ? val * qty : val;
       var sku = skuValido(r, m), order = pedidoValido(r, m), date = dt.toISOString().slice(0, 10);
       var lineKey = order ? [order, norm(sku || name), date, qty, val, kind].join('|') : null;
+      var rawQty = qty;
       if (kind === 'cancelamento') { qty = Math.abs(qty); total = Math.abs(total); }
       else if (kind === 'devolucao') { qty = -Math.abs(qty); total = -Math.abs(total); }
       out.push({
         n: i + 1, date: date, week: weekStart(dt), product: name, sku: sku || null, order: order || null,
-        qty: qty, value: total, kind: kind, rawStatus: status || null, lineKey: lineKey
+        qty: qty, value: total, kind: kind, rawStatus: status || null, lineKey: lineKey, rawQty: rawQty, rawValue: val
       });
     });
     return out;
@@ -586,8 +588,12 @@
     return out;
   }
 
+  // Versão das regras do núcleo. Entra na impressão digital das importações (mapping_sha256):
+  // mude sempre que uma alteração puder dar outro resultado para o mesmo arquivo e mapeamento.
+  var VERSION = '1.4.0';
+
   var api = {
-    decode: decode, detectDelimiter: detectDelimiter, parseCSV: parseCSV, parseNumber: parseNumber,
+    VERSION: VERSION, norm: norm, decode: decode, detectDelimiter: detectDelimiter, parseCSV: parseCSV, parseNumber: parseNumber,
     parseDate: parseDate, weekStart: weekStart, classify: classify, dedupKey: dedupKey, guessColumns: guessColumns, aggregate: aggregate, SAMPLE: SAMPLE,
     guessPostColumns: guessPostColumns, parsePosts: parsePosts, productNames: productNames,
     suggestProduct: suggestProduct, suggestPosts: suggestPosts, SAMPLE_POSTS: SAMPLE_POSTS,

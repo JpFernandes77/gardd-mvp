@@ -1,4 +1,4 @@
-# Ambiente local do backend (Supabase) — Etapas 1.1 e 1.2
+# Ambiente local do backend (Supabase) — Etapas 1.1 a 1.4
 
 Esta pasta prepara o backend descrito em `gardd-etapa2-backend-database-revisao-2.1.md`.
 A Etapa 1.1 criou a estrutura, o PostgreSQL local e os testes do ambiente. A Etapa 1.2 adiciona as
@@ -14,14 +14,22 @@ supabase/
 │   ├── 20261206180002_organizations.sql  organizations, organization_members, papéis, último owner
 │   ├── 20261206180003_invitations.sql    convites, tokens (só hash), aceite, criação de organização
 │   └── 20261206180004_stores.sql         stores (nome único por organização, plataformas, BRL)
-├── functions/        Edge Functions (vazio até a Etapa 1.4)
+│   ├── 20261206190005_imports.sql                 imports, blocos, staging, start/stage/restart
+│   ├── 20261206190006_products.sql                products, product_aliases
+│   ├── 20261206190007_sales.sql                   sales_orders, sales_items, histórico, order_status
+│   ├── 20261206190010_sales_import_pipeline.sql   finalize, commit, undo, rollback, cancel, fail, summary
+│   └── 20261206190012_sales_import_api.sql        wrappers srv_* (só service_role)
+├── functions/
+│   ├── import-sales/                     Edge Function de importação de vendas (contrato no README dela)
+│   └── tests/                            testes Deno: regras puras e integração contra o Supabase local
 ├── tests/            testes pgTAP (`supabase test db`)
 │   ├── _helpers.psql                     fixtures (incluído com \ir; não é um arquivo de teste)
 │   ├── 000_ambiente_test.sql             premissas do ambiente (versão, papéis, timeouts, pg_cron)
 │   ├── 001_catalogo_seguranca_test.sql   varredura: RLS, FORCE RLS, search_path, grants, anon
 │   ├── 002_organizacoes_test.sql         criação, papéis, membros, último owner, isolamento
 │   ├── 003_convites_test.sql             emissão, substituição, expiração, aceite, tokens, limite 24 h
-│   └── 004_lojas_test.sql                criação, nome único, plataformas, isolamento, DELETE proibido
+│   ├── 004_lojas_test.sql                criação, nome único, plataformas, isolamento, DELETE proibido
+│   └── 005_importacao_vendas_test.sql    importações, produtos e vendas: RLS, FKs, commit atômico, rollback
 └── seed.sql          dados locais fictícios (2 organizações, 6 usuários, 3 lojas, 1 convite)
 ```
 
@@ -152,11 +160,96 @@ convite pendente cujo token de demonstração está comentado no próprio `seed.
 - O FORCE RLS foi decidido pelo ambiente local; no projeto hospedado a migration decide de novo pelo
   `rolbypassrls` do papel que a executa. Nada foi executado em banco remoto.
 
+## Etapa 1.4 — importação e persistência de vendas
+
+O contrato HTTP, o fluxo e as regras de gravação estão em `functions/import-sales/README.md`.
+
+### Migrations
+
+A numeração segue a revisão 2.1. As migrations 008 (posts) e 009 (indicadores) ficam para as Etapas 1.5
+e 1.6, por isso o pipeline e a API de vendas entram como arquivos próprios (010 e 012, só a parte de vendas).
+
+| Arquivo | Conteúdo |
+|---|---|
+| `…190005_imports` | `public.imports`, `app.import_chunks`, `app.import_staging_rows`, `app.import_staging_posts` (só a estrutura), `app.start_import`, `app.stage_import_chunk`, `app.restart_import_upload`, `app.import_upload_state` |
+| `…190006_products` | `public.products` (únicos por SKU, ou por nome entre os sem SKU) e `public.product_aliases` |
+| `…190007_sales` | `public.sales_orders`, `public.sales_items`, `public.sales_item_history`, `app.order_status`, view `public.sales_order_summary` |
+| `…190010_sales_import_pipeline` | `app.finalize_import_upload`, `app.commit_sales_import`, `app.undo_sales_import`, `app.rollback_import`, `app.cancel_import`, `app.fail_import`, `app.import_summary` e as tabelas de trabalho do commit |
+| `…190012_sales_import_api` | wrappers `public.srv_*` com `EXECUTE` só para `service_role`; `statement_timeout` de 60 s para `service_role` |
+
+### Diferenças em relação ao SQL da revisão 2.1
+
+- **Só vendas:** `commit_posts_import`, o ramo de posts de `finalize`/`rollback`, a checagem de
+  `post_products` e o recálculo de `weekly_insights` não foram criados. Entram nas Etapas 1.5 e 1.6 com
+  `create or replace`, sem editar estas migrations.
+- **`mapping_changed`:** o commit exige `replace_import_id` igual ao candidato; sem isso responde
+  `mapping_changed`, em vez de gravar o mesmo arquivo duas vezes.
+- **Permissão em cada passo:** `stage`, `restart` e `finalize` conferem de novo o papel de quem enviou.
+- **Tabelas de trabalho:** o commit usa `app.import_work_rows` e `app.import_work_pairs` no lugar de
+  tabelas temporárias, que o `supabase db lint` não consegue analisar.
+- **`ANALYZE` no commit:** sem ele, 26 mil linhas numa loja vazia levavam minutos (junções e checagens
+  de FK sem estatísticas).
+- **Correção:** `v_reasons || 'overlap'` dava erro de array; virou `array_append`.
+- **Funções novas:** `app.import_upload_state` (a função precisa do estado do envio para ler o próximo
+  bloco) e `public.srv_fail_import` (marca a falha quando o bloco é recusado).
+
+### Segurança
+
+- Todas as tabelas novas têm RLS (e FORCE RLS localmente). `authenticated` só tem `SELECT` nas tabelas de
+  `public` da própria organização e `UPDATE (name)` em produtos (analyst ou acima).
+- Staging, blocos e tabelas de trabalho ficam em `app`, sem nenhum grant.
+- Nenhuma função de importação é executável por `authenticated` ou `anon`; só `app.order_status`,
+  que a view `sales_order_summary` (security invoker) usa.
+- Todas as tabelas de loja têm FK composta `(store_id, organization_id)`; itens, pedidos, produtos e
+  importações se ligam por `(store_id, id)`, então nada aponta para outra loja.
+
+### Resultados locais (CLI 2.122.1, PostgreSQL 17, Deno 2.1.4)
+
+| Comando | Resultado |
+|---|---|
+| `supabase db reset` | 9 migrations e seed aplicados sem erro |
+| `supabase db lint --local --level warning` | nenhum erro |
+| `supabase test db` | 6 arquivos, 235 testes, todos passando |
+| `node gardd-core.test.js` | 294 ok, 0 falhas |
+| `deno test --allow-read tests/ supabase/functions/tests/staging_test.js` | 7 testes ok |
+| `deno test -A supabase/functions/tests/import_sales_test.js` | 16 testes ok |
+
+**Paridade:** `exemplos/vendas-teste.csv` pelo servidor dá 88 linhas gravadas, 2 ignoradas e
+R$ 26.986,30, igual ao `aggregate()` do preview, inclusive a receita por produto.
+
+**Tempo com 100.000 linhas (6,9 MB, 14 blocos, máquina local):**
+
+| Cenário | Envio dos blocos | Bloco mais lento | Finalize | Commit |
+|---|---|---|---|---|
+| loja vazia (100.000 inseridas) | 6,7 s | 0,65 s | 0,09 s | 28,1 s |
+| metade já importada (50.000 inseridas, 50.000 atualizadas) | 5,6 s | 0,54 s | 0,04 s | 25,5 s |
+
+### Pendências e limitações
+
+- **Export real do Bling:** não há CSV real anonimizado no repositório. Os testes usam só fixtures
+  sintéticos e `exemplos/vendas-teste.csv`. Os nomes de situação do Bling e o formato das devoluções
+  **não foram validados**; valem as regras genéricas de `classify()`.
+- **Commit grande:** 100 mil linhas levam cerca de 28 s aqui, perto do limite de 60 s da requisição no
+  ambiente local. No projeto hospedado o tempo precisa ser medido antes de liberar arquivos desse tamanho.
+- **Importações abandonadas:** uma importação parada em `staged` ou `awaiting_decision` bloqueia o mesmo
+  arquivo até alguém chamar `cancel`. A limpeza automática é a migration 011, de outra etapa.
+- **Quantidade zero:** o preview conta a linha; o servidor a ignora (o banco exige quantidade diferente de zero).
+- **Produtos por nome depois da reidentificação:** o produto antigo sem SKU fica sem vendas até existir a
+  fusão de produtos.
+- **Rollback de correção de mapeamento:** bloqueado no banco (`correction_rollback_blocked`), porque apagaria
+  as vendas corrigidas sem restaurar as originais. Para corrigir de novo, faz-se uma nova importação.
+  **Roadmap:** restaurar as vendas da importação original ao desfazer uma correção (marcar como
+  substituídas, sem apagar).
+- **Nada foi executado em banco remoto.** O `alter role service_role set statement_timeout` e o FORCE RLS
+  precisam ser conferidos no projeto hospedado.
+
 ## CI
 
 O workflow `Testes` (`.github/workflows/test.yml`) tem dois jobs:
 
 1. `test`: `node gardd-core.test.js` (como antes).
+   - `deno`: os testes do núcleo e das regras puras da `import-sales` no Deno 2.1.4.
+   - `edge`: sobe o Supabase local, serve a `import-sales` e roda os testes de integração.
 2. `database`: valida o nome dos arquivos em `supabase/migrations/` (`AAAAMMDDHHMMSS_nome.sql`),
    instala a CLI 2.122.1, sobe só o PostgreSQL (`supabase db start`), roda `supabase db reset` e
    `supabase db lint` **quando houver migrations**, e sempre roda `supabase test db`. Não usa
