@@ -4,6 +4,12 @@
 
 **Plante conteúdo. Colha vendas.**
 
+> **🇬🇧 English summary.** Gardd tells small online retailers **which products deserve more social media content**. It cross-references posts (Instagram/TikTok) with sales exported from the store's ERP, then recommends, per product, to **water** (more content), **keep** or **prune**. Built solo for **Hack Brasil 2026**.
+>
+> **Engineering highlights:** a pure, deterministic JavaScript core with **220+ automated tests** run in CI (Node and Deno). The CSV parser treats input as untrusted and handles Brazilian number and date formats and Windows encodings. A **Supabase backend in progress** has PostgreSQL migrations, row-level security, `SECURITY DEFINER` functions with a fixed `search_path`, pgTAP tests and an Edge Function for chunked, SHA-256-verified sales imports. A written **threat model** is in [`SECURITY_MODEL.md`](SECURITY_MODEL.md).
+>
+> **Live demo:** https://jpfernandes77.github.io/gardd-mvp/ · **Video:** https://youtu.be/_eM__FgIqg0
+
 O Gardd cruza os posts que o lojista publica com as vendas de cada produto e mostra, com uma regra simples e transparente, quais produtos merecem mais conteúdo (regar), quais já têm excesso (podar) e quais estão equilibrados (manter).
 
 - **Página do projeto e demonstração:** (https://jpfernandes77.github.io/gardd-mvp/)
