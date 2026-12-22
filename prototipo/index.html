@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gardd: protótipo do onboarding</title>
+<meta name="description" content="Protótipo clicável do onboarding do Gardd, com dados fictícios. O arquivo que você escolher é lido só no seu navegador.">
+<link rel="icon" href="../assets/gardd-icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14281C;--bg:#E8EFE2;--sprout:#2FB56B;--sun:#F5C518;--soil:#4F6154;--line:#C5D3BE;--card:#F4F8F0;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.5 Figtree,system-ui,sans-serif}
+h1,.wm{font-family:"Bricolage Grotesque",system-ui,sans-serif}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wrap{max-width:760px;margin:0 auto;padding:32px 24px 48px;display:flex;flex-direction:column;gap:24px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand img{width:34px;height:34px}
+.wm{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.note{font-size:14px;color:var(--soil)}
+.steps{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.step{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:15px;font-weight:600}
+.step.on{background:#FBF1C2}
+.dot{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--bg)}
+.step.on .dot{background:var(--ink);color:var(--bg)}
+.step.done .dot{background:var(--sprout)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:32px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-size:36px;line-height:1.05;letter-spacing:-.02em}
+h1:focus{outline:none}
+.lead{margin:0;font-size:17px;line-height:1.5;color:var(--soil)}
+.small{margin:0;font-size:15px;color:var(--soil)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.opts{display:flex;flex-wrap:wrap;gap:12px}
+.opt{flex:1 1 280px;text-align:left;cursor:pointer;border-radius:12px;padding:16px;min-height:84px;color:var(--ink);background:#fff;border:1px solid var(--line);font:inherit}
+.opt[aria-pressed=true]{background:#FBF1C2;border:2px solid var(--ink)}
+.opt b{display:block;font-size:18px;font-weight:600}
+.opt span{display:block;margin-top:4px;font-size:15px;line-height:1.4;color:var(--soil)}
+button{font:600 16px Figtree,system-ui,sans-serif;cursor:pointer;border-radius:999px;min-height:44px;padding:11px 22px;color:var(--ink)}
+.p{background:var(--sun);border:0;padding:12px 24px}
+.g{background:transparent;border:1.5px solid var(--ink)}
+.d{background:#D9E3D3;color:var(--soil);border:0;padding:12px 24px;cursor:default}
+.l{background:transparent;border:0;text-decoration:underline}
+.tab{padding:10px 18px;font-size:15px;border:1.5px solid var(--ink);background:transparent}
+.tab[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.in{flex:1 1 220px;min-width:0;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--soil);background:#fff;font:16px Figtree,system-ui,sans-serif;color:var(--ink)}
+.in.w{flex:2 1 280px}
+.drop{border:2px dashed var(--soil);border-radius:12px;padding:24px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;background:#fff}
+.drop label{font-size:17px;font-weight:600}
+.warn{background:#FBF1C2;border-radius:10px;padding:10px 14px;font-size:15px;line-height:1.5}
+.ok{background:#DDF3E4;border:1px solid var(--sprout);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px}
+.ok .t{font-size:18px;font-weight:600}
+.col{border-radius:8px;padding:8px 12px;font-size:15px;line-height:1.4;background:#fff}
+.col.miss{background:#FBF1C2}
+.post{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:15px;line-height:1.4;overflow-wrap:anywhere}
+.post .lk{color:var(--soil)}
+.post button{flex:none;padding:6px 14px;font-size:14px}
+.rep{display:flex;flex-wrap:wrap;gap:12px}
+.rc{flex:1 1 300px;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.rc.water{background:#DDF3E4;border:1px solid var(--sprout)}
+.rc.prune{background:#FBE3DC;border:1px solid #C2543A}
+.tag{font-size:13px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.water .tag{color:#1E7A47}.prune .tag{color:#9A3A22}
+.rc .n{font-size:20px;font-weight:600}
+.rk{display:flex;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.hab{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.hab .q{font-size:18px;font-weight:600}
+.good{font-size:15px;font-weight:600;color:#1E7A47}
+.stack{display:flex;flex-direction:column;gap:10px}
+.rows{display:flex;flex-wrap:wrap;gap:10px}
+.back{font-size:15px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand"><img src="../assets/gardd-icon.svg" alt=""><span class="wm">Gardd</span></div>
+    <span class="note">Protótipo · dados fictícios</span>
+  </div>
+  <ol class="steps" id="steps" aria-label="Passos"></ol>
+  <main class="card" id="app"><noscript>Este protótipo precisa de JavaScript.</noscript></main>
+  <p class="small back"><a href="../">Voltar à página do Gardd</a></p>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  // Estado do protótipo. Nada é enviado a servidor: o arquivo escolhido é lido no navegador.
+  var S = { screen: 1, source: '', uploaded: false, fileInfo: null, fileError: '', postMode: 'links',
+    posts: [], draftLink: '', draftCaption: '', postError: '', habit: '',
+    manual: [['', ''], ['', ''], ['', '']] };
+  var SAMPLE = [
+    { link: 'exemplo.com/tiktok/01', caption: '#Bolinha3Estrelas na promoção' },
+    { link: 'exemplo.com/instagram/02', caption: 'Quando trocar a Borracha Ataque Rápida' },
+    { link: 'exemplo.com/tiktok/03', caption: 'Raquete Pro Carbono no treino de hoje' },
+    { link: 'exemplo.com/instagram/04', caption: 'Bolinha 3 Estrelas, pacote com 12' },
+    { link: 'exemplo.com/tiktok/05', caption: 'Dica: cuidar da borracha depois do jogo' }
+  ];
+  var LABELS = { bling: 'Bling', nuvem: 'Nuvemshop', csv: 'sua planilha' };
+  var MAX_BYTES = 10 * 1024 * 1024;
+
+  // Todo texto entra no DOM por createTextNode/textContent, nunca por innerHTML (ver SECURITY_MODEL.md).
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    props = props || {};
+    Object.keys(props).forEach(function (k) {
+      var v = props[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k.indexOf('on') === 0 || k === 'value' || k === 'disabled') el[k] = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) add(el, arguments[i]);
+    return el;
+  }
+  function add(el, c) {
+    if (c === null || c === undefined || c === false) return;
+    if (Array.isArray(c)) { c.forEach(function (x) { add(el, x); }); return; }
+    el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c)));
+  }
+  function btn(label, kind, fn) { return h('button', { type: 'button', class: kind, onclick: fn }, label); }
+  function go(n) { S.screen = n; render(true); }
+
+  function norm(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function analyze(name, size, buf) {
+    var bytes = new Uint8Array(buf), text;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch (e) { text = new TextDecoder('windows-1252').decode(bytes); }
+    text = text.replace(/^\uFEFF/, '');
+    var lines = text.split(/\r\n|\n|\r/).filter(function (l) { return l.trim() !== ''; });
+    if (lines.length < 2) return { error: 'O arquivo está vazio ou só tem o cabeçalho. Exporte de novo, com pelo menos uma venda.' };
+    var sample = lines.slice(0, 5).join('\n');
+    var semi = (sample.match(/;/g) || []).length, comma = (sample.match(/,/g) || []).length;
+    var delim = semi >= comma ? ';' : ',';
+    var headers = lines[0].split(delim).map(function (x) { return x.replace(/^"|"$/g, '').trim(); });
+    function find(re) { return headers.filter(function (x) { return re.test(norm(x)); })[0]; }
+    var date = find(/(^|[^a-z])(data|dt)([^a-z]|$)/);
+    var prod = find(/produto|descri|item|nome/);
+    var val = headers.filter(function (x) { return /total/.test(norm(x)) && /valor|preco/.test(norm(x)); })[0] || find(/valor|preco|total/);
+    var qty = find(/quant|qtd/);
+    function mk(label, found, req) {
+      return { found: !!found, text: found ? '✓ ' + label + ': “' + found + '”'
+        : (req ? 'Não achei a coluna “' + label + '”. No importador real você escolhe qual é.' : label + ' é opcional: não achei, tudo bem.') };
+    }
+    return { name: name, kb: Math.max(1, Math.round(size / 1024)), rows: lines.length - 1,
+      cols: [mk('Data', date, true), mk('Produto', prod, true), mk('Valor', val, true), mk('Quantidade', qty, false)] };
+  }
+  function onFile(e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    if (f.size > MAX_BYTES) { S.fileError = 'Arquivo maior que 10 MB, o limite do importador real.'; S.uploaded = false; render(false); return; }
+    var r = new FileReader();
+    r.onerror = function () { S.fileError = 'Não consegui abrir esse arquivo. Tente de novo ou use o exemplo.'; S.uploaded = false; render(false); };
+    r.onload = function () {
+      var out = analyze(f.name, f.size, r.result);
+      if (out.error) { S.fileError = out.error; S.uploaded = false; S.fileInfo = null; }
+      else { S.fileInfo = out; S.uploaded = true; S.fileError = ''; }
+      render(false);
+    };
+    r.readAsArrayBuffer(f);
+  }
+
+  function screen1() {
+    var defs = [['bling', 'Bling', 'Exporto os pedidos em CSV'], ['nuvem', 'Nuvemshop', 'Exporto os pedidos em CSV'],
+      ['csv', 'Outra planilha ou CSV', 'Já tenho um arquivo de vendas'],
+      ['manual', 'Anoto no caderno ou no WhatsApp', 'Sem arquivo: eu digito meus principais produtos']];
+    return [
+      h('h1', { tabindex: '-1', id: 'ttl' }, 'De onde vêm as suas vendas?'),
+      h('p', { class: 'lead' }, 'Escolha o caminho mais curto. Você não precisa montar nenhuma planilha.'),
+      h('div', { class: 'opts' }, defs.map(function (d) {
+        return h('button', { type: 'button', class: 'opt', 'aria-pressed': S.source === d[0] ? 'true' : 'false',
+          onclick: function () { S.source = d[0]; S.uploaded = false; S.fileInfo = null; S.fileError = ''; render(false); } },
+          h('b', {}, d[1]), h('span', {}, d[2]));
+      })),
+      h('div', { class: 'row' },
+        S.source ? btn('Continuar', 'p', function () { go(2); }) : h('button', { type: 'button', class: 'd', disabled: true }, 'Continuar'),
+        btn('Ver a demonstração primeiro', 'g', function () {
+          S.posts = SAMPLE.slice(); S.uploaded = true; S.fileInfo = { example: true }; go(4);
+        }))
+    ];
+  }
+
+  function manualRows() {
+    var ex = ['Produto 1, ex.: Raquete Pro Carbono', 'Produto 2', 'Produto 3'];
+    return S.manual.map(function (pair, i) {
+      return h('div', { class: 'rows' },
+        h('input', { class: 'in w', 'aria-label': 'Produto ' + (i + 1), placeholder: ex[i], value: pair[0], maxlength: '80',
+          oninput: function (e) { S.manual[i][0] = e.target.value; } }),
+        h('input', { class: 'in', 'aria-label': 'Valor vendido no mês do produto ' + (i + 1), placeholder: 'Vendido no mês (R$)', value: pair[1], maxlength: '20',
+          oninput: function (e) { S.manual[i][1] = e.target.value; } }));
+    });
+  }
+
+  function uploadBox() {
+    if (S.uploaded) {
+      var fi = S.fileInfo || {};
+      var summary = fi.example ? '88 linhas importadas · 2 ignoradas por dados incompletos · total de R$ 26.986,30'
+        : fi.name + ' · ' + fi.kb + ' KB · ' + fi.rows + ' linhas de dados';
+      return h('div', { class: 'ok' },
+        h('span', { class: 't' }, 'Pronto. Li o seu arquivo.'),
+        h('span', { style: 'overflow-wrap:anywhere' }, summary),
+        fi.cols ? [h('div', { class: 'stack', style: 'gap:6px' }, fi.cols.map(function (c) { return h('div', { class: 'col' + (c.found ? '' : ' miss') }, c.text); })),
+          h('span', { class: 'note' }, 'Esta é só uma prévia de colunas e linhas. Valores e total quem calcula é o importador real do Gardd.')] : null,
+        fi.example ? h('span', { class: 'note' }, 'Números do arquivo de exemplo do repositório.') : null,
+        h('div', {}, btn('Trocar arquivo', 'g', function () { S.uploaded = false; S.fileInfo = null; S.fileError = ''; render(false); })));
+    }
+    return h('div', { class: 'drop' },
+      h('label', { for: 'arquivo-vendas' }, 'Escolha o arquivo de vendas (CSV)'),
+      h('input', { id: 'arquivo-vendas', type: 'file', accept: '.csv,.txt,text/csv', onchange: onFile, style: 'max-width:100%;font-size:15px' }),
+      h('span', { class: 'note' }, 'O arquivo é lido só no seu navegador e não é enviado a lugar nenhum. Limite do importador real: 10 MB.'),
+      S.fileError ? h('div', { class: 'warn', role: 'alert' }, S.fileError) : null,
+      h('div', { class: 'row' },
+        btn('Ou usar arquivo de exemplo', 'p', function () { S.uploaded = true; S.fileInfo = { example: true }; S.fileError = ''; render(false); })));
+  }
+
+  function screen2() {
+    var manual = S.source === 'manual';
+    var ok = manual || S.uploaded;
+    return [
+      h('h1', { tabindex: '-1', id: 'ttl' }, manual ? 'Digite seus produtos principais' : 'Traga o arquivo de vendas'),
+      h('p', { class: 'lead' }, manual ? 'Sem arquivo, sem problema. Escreva o nome do produto e quanto vendeu no mês.'
+        : 'Exporte os pedidos de vendas de ' + (LABELS[S.source] || 'sua loja') + ' em CSV, do período que quiser. Se o arquivo tiver colunas diferentes, o Gardd pergunta antes de errar.'),
+      manual ? h('div', { class: 'stack' }, manualRows(), h('p', { class: 'small' }, 'Dez linhas bastam para o primeiro relatório. Dá para completar depois.')) : uploadBox(),
+      h('div', { class: 'row' }, btn('Voltar', 'g', function () { go(1); }),
+        ok ? btn('Continuar', 'p', function () { go(3); }) : h('button', { type: 'button', class: 'd', disabled: true }, 'Continuar'))
+    ];
+  }
+
+  function addOne() {
+    var cap = S.draftCaption.trim();
+    if (!cap) { S.postError = 'Escreva a legenda do post, para eu saber de qual produto ele fala.'; render(false, 'cap'); return; }
+    S.posts.push({ link: S.draftLink.trim().slice(0, 200), caption: cap.slice(0, 200) });
+    S.draftLink = ''; S.draftCaption = ''; S.postError = ''; render(false, 'cap');
+  }
+
+  function postsTab() {
+    if (S.postMode === 'links') {
+      return h('div', { class: 'stack', style: 'gap:12px' },
+        h('div', { class: 'rows' },
+          h('input', { class: 'in', id: 'dl', 'aria-label': 'Link do post', placeholder: 'Link do post (opcional)', value: S.draftLink, maxlength: '200',
+            oninput: function (e) { S.draftLink = e.target.value; } }),
+          h('input', { class: 'in w', id: 'cap', 'aria-label': 'Legenda do post', placeholder: 'Legenda, ex.: Quando trocar a borracha', value: S.draftCaption, maxlength: '200',
+            oninput: function (e) { S.draftCaption = e.target.value; },
+            onkeydown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addOne(); } } })),
+        S.postError ? h('div', { class: 'warn', role: 'alert' }, S.postError) : null,
+        h('div', { class: 'row' }, btn('Adicionar post', 'p', addOne),
+          btn('Usar 5 posts de exemplo', 'g', function () { S.posts = SAMPLE.slice(); S.postError = ''; render(false); }),
+          h('b', { 'aria-live': 'polite' }, S.posts.length + ' de 5 posts')),
+        S.posts.length ? h('div', { class: 'stack', style: 'gap:8px' }, S.posts.map(function (p, i) {
+          return h('div', { class: 'post' },
+            h('span', { style: 'min-width:0' }, h('b', {}, (i + 1) + '. '), p.caption, h('br'), h('span', { class: 'lk' }, p.link || 'sem link')),
+            h('button', { type: 'button', class: 'g', 'aria-label': 'Remover post ' + (i + 1), onclick: function () { S.posts.splice(i, 1); render(false); } }, 'Remover'));
+        })) : null);
+    }
+    if (S.postMode === 'sheet') {
+      return h('div', { class: 'drop' },
+        h('span', {}, 'Aceita o relatório de posts exportado do Meta Business Suite ou do TikTok Studio. ', h('b', {}, 'Proposta:'), ' ainda não existe no produto.'),
+        btn('Usar arquivo de exemplo', 'p', function () { S.posts = SAMPLE.slice(); render(false); }),
+        h('b', {}, S.posts.length + ' de 5 posts'));
+    }
+    return h('div', { class: 'warn', style: 'padding:18px 20px;font-size:16px;border-radius:12px' },
+      'Conexão direta com Instagram e TikTok depende da aprovação das plataformas. Entra depois, quando já houver clientes usando o fluxo manual.');
+  }
+
+  function screen3() {
+    var tabs = [['links', 'Colar links e legendas'], ['sheet', 'Enviar planilha do Meta ou TikTok'], ['connect', 'Conectar conta (em breve)']];
+    return [
+      h('h1', { tabindex: '-1', id: 'ttl' }, 'Agora os posts. Pode pular.'),
+      h('p', { class: 'lead' }, 'Com 5 posts que citem um produto já dá para cruzar com as vendas. Ninguém tem planilha de posts, por isso o caminho principal é digitar.'),
+      h('div', { class: 'row', style: 'gap:8px' }, tabs.map(function (t) {
+        return h('button', { type: 'button', class: 'tab', 'aria-pressed': S.postMode === t[0] ? 'true' : 'false', onclick: function () { S.postMode = t[0]; render(false); } }, t[1]);
+      })),
+      postsTab(),
+      h('div', { class: 'row' }, btn('Voltar', 'g', function () { go(2); }), btn('Ver meu relatório', 'p', function () { go(4); }), btn('Agora não', 'l', function () { go(4); }))
+    ];
+  }
+
+  function screen4() {
+    var full = S.posts.length >= 5;
+    var body;
+    if (full) {
+      body = [
+        h('h1', { tabindex: '-1', id: 'ttl' }, 'O que fazer esta semana'),
+        h('p', { class: 'small' }, 'Dados fictícios de uma loja de tênis de mesa. Neste protótipo, o arquivo e os posts que você trouxe ainda não entram no cálculo: o cálculo real está no importador do Gardd. O relatório mostra associação, não prova de causa.'),
+        h('div', { class: 'rep' },
+          h('div', { class: 'rc water' }, h('span', { class: 'tag' }, 'Regar'), h('span', { class: 'n' }, 'Raquete Pro Carbono'), h('span', {}, '3 de 26 posts (12%) e 39% da receita: cerca de +27 pontos. Grave mais sobre ela.')),
+          h('div', { class: 'rc prune' }, h('span', { class: 'tag' }, 'Podar'), h('span', { class: 'n' }, 'Bolinha 3 Estrelas'), h('span', {}, '8 de 26 posts (31%) e 4% da receita: cerca de −27 pontos. Troque por outro produto.'))),
+        h('div', { class: 'hab' }, h('span', { class: 'q' }, 'Receber este resumo toda segunda?'),
+          h('div', { class: 'row', style: 'gap:10px' }, ['WhatsApp', 'E-mail'].map(function (c) {
+            return h('button', { type: 'button', class: 'tab', 'aria-pressed': S.habit === c ? 'true' : 'false', onclick: function () { S.habit = c; render(false); } }, c);
+          })),
+          S.habit ? h('span', { class: 'good', role: 'status' }, 'Combinado: toda segunda por ' + S.habit + ' (proposta)') : null)
+      ];
+    } else {
+      body = [
+        h('h1', { tabindex: '-1', id: 'ttl' }, 'O que mais vende na sua loja'),
+        h('p', { class: 'small' }, 'Dados fictícios de uma loja de tênis de mesa. Neste protótipo, o seu arquivo ainda não entra no cálculo. Já é um resultado, mesmo sem posts.'),
+        h('div', { class: 'stack', style: 'gap:8px' },
+          h('div', { class: 'rk' }, h('b', {}, 'Raquete Pro Carbono'), h('span', {}, '39% da receita')),
+          h('div', { class: 'rk' }, h('b', {}, 'Bolinha 3 Estrelas'), h('span', {}, '4% da receita')),
+          h('div', { class: 'rk' }, h('b', {}, 'Outros produtos'), h('span', {}, '57% da receita'))),
+        h('div', { class: 'warn', style: 'padding:18px 20px;border-radius:12px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;font-size:17px' },
+          h('span', {}, h('b', {}, 'Falta pouco.'), ' Adicione 5 posts para ver quais produtos regar, manter ou podar.'),
+          btn('Adicionar posts', 'p', function () { go(3); }))
+      ];
+    }
+    body.push(h('div', { class: 'row' }, btn('Recomeçar o protótipo', 'g', function () {
+      S = { screen: 1, source: '', uploaded: false, fileInfo: null, fileError: '', postMode: 'links', posts: [], draftLink: '', draftCaption: '', postError: '', habit: '', manual: [['', ''], ['', ''], ['', '']] };
+      render(true);
+    })));
+    return body;
+  }
+
+  function render(focusTitle, focusId) {
+    var app = document.getElementById('app');
+    var views = [null, screen1, screen2, screen3, screen4];
+    app.replaceChildren.apply(app, views[S.screen]());
+    var names = ['Origem', 'Vendas', 'Posts', 'Relatório'], st = document.getElementById('steps');
+    st.replaceChildren.apply(st, names.map(function (n, i) {
+      var k = i + 1, cls = 'step' + (k === S.screen ? ' on' : '') + (k < S.screen ? ' done' : '');
+      return h('li', { class: cls, 'aria-current': k === S.screen ? 'step' : null }, h('span', { class: 'dot', 'aria-hidden': 'true' }, k < S.screen ? '✓' : String(k)), n);
+    }));
+    if (focusId) { var el = document.getElementById(focusId); if (el) el.focus(); }
+    else if (focusTitle) { var t = document.getElementById('ttl'); if (t) t.focus({ preventScroll: true }); }
+  }
+  render(false);
+})();
+</script>
+</body>
+</html>

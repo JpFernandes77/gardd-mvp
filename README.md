@@ -14,6 +14,7 @@ O Gardd cruza os posts que o lojista publica com as vendas de cada produto e mos
 
 - **Página do projeto e demonstração:** (https://jpfernandes77.github.io/gardd-mvp/)
 - **Vídeo de apresentação**: (https://youtu.be/_eM__FgIqg0)
+- **Protótipo do onboarding (dados fictícios):** (https://jpfernandes77.github.io/gardd-mvp/prototipo/). O arquivo escolhido é lido só no navegador.
 - **Trilha:** Logística & automação
 
 ## O problema
